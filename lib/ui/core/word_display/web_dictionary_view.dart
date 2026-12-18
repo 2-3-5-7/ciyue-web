@@ -10,7 +10,9 @@ import "package:ciyue/core/providers.dart";
 import "package:ciyue/repositories/web_dictionary.dart";
 import "package:ciyue/repositories/web_dictionary_ad_hosts.dart";
 import "package:ciyue/src/generated/i18n/app_localizations.dart";
+import "package:ciyue/ui/core/word_display/web_dictionary_api_view.dart";
 import "package:ciyue/ui/core/word_display/web_dictionary_chat_script.dart";
+import "package:ciyue/viewModels/dictionary_presets.dart";
 import "package:ciyue/ui/core/e_ink.dart";
 import "package:ciyue/ui/core/word_display/webview_widgets.dart";
 import "package:flutter/foundation.dart";
@@ -198,6 +200,45 @@ class _WebDictionaryViewState extends ConsumerState<WebDictionaryView> {
     if (_isWindows) {
       _environment = sharedWindowsWebViewEnvironment();
     }
+    webDictionaryLoadGate.addListener(_onGateChanged);
+  }
+
+  @override
+  void dispose() {
+    webDictionaryLoadGate.removeListener(_onGateChanged);
+    webDictionaryLoadGate.leave(this);
+    super.dispose();
+  }
+
+  void _onGateChanged() {
+    if (mounted) setState(() {});
+  }
+
+  /// Shown instead of the page while this device's limit on pages that
+  /// load at once is reached.
+  Widget _waitingForRoom(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final body = Center(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              l10n.webDictWaitingForRoom(webDictionaryLoadGate.limit),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 8),
+            FilledButton.tonal(
+              key: const ValueKey("webDictLoadNow"),
+              onPressed: () => webDictionaryLoadGate.force(this),
+              child: Text(l10n.webDictLoadNow),
+            ),
+          ],
+        ),
+      ),
+    );
+    return widget.isExpansion ? SizedBox(height: 160, child: body) : body;
   }
 
   @override
@@ -465,7 +506,16 @@ class _WebDictionaryViewState extends ConsumerState<WebDictionaryView> {
 
   @override
   Widget build(BuildContext context) {
+    final api = widget.dictionary.config.api;
+    if (api != null) {
+      return WebDictionaryApiView(
+        word: widget.word,
+        api: api,
+        isExpansion: widget.isExpansion,
+      );
+    }
     final isDark = _isDark(context);
+    if (!webDictionaryLoadGate.request(this)) return _waitingForRoom(context);
     final isChat = widget.dictionary.config.isChat;
     final maxHeight = MediaQuery.of(context).size.height * 0.75;
     // A chat page grows as the answer streams in, so in the expanded

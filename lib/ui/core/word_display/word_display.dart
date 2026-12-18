@@ -28,6 +28,7 @@ import "package:ciyue/utils.dart" as app_utils;
 import "package:material_ui/material_ui.dart";
 import "package:flutter_riverpod/flutter_riverpod.dart";
 import "package:go_router/go_router.dart";
+import "package:ciyue/viewModels/dictionary_presets.dart";
 
 class WordDisplay extends ConsumerStatefulWidget {
   final String word;
@@ -120,6 +121,9 @@ class _WordDisplayState extends ConsumerState<WordDisplay> {
   List<int>? _lastValidDictIds;
 
   int? _lastDictSetVersion;
+
+  /// ciyue-web: the last word a preset was picked for.
+  String? _presetWord;
 
   /// A pushed entry page follows the tab's current word, so a lookup swaps the
   /// entry in place instead of replacing the route. Replacing it rebuilds the
@@ -300,6 +304,13 @@ class _WordDisplayState extends ConsumerState<WordDisplay> {
         ? ref.watch(homeModelProvider.select((model) => model.selectedWord))
         : null;
     _word = selected != null && selected.isNotEmpty ? selected : widget.word;
+    // ciyue-web: move to the preset (dictionary group) that fits this word.
+    if (_word != _presetWord) {
+      final word = _presetWord = _word;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(applyDictionaryPresetFor(ref, word));
+      });
+    }
     final settings = ref.watch(settingsProvider);
     final showAIExplain = isAiExplainWordEnabled(settings);
     // The floating preset is the only one that keeps the action buttons off the

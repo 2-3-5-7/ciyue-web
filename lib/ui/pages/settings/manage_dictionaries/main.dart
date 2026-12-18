@@ -13,6 +13,7 @@ import "package:ciyue/services/platform.dart";
 import "package:ciyue/services/toast.dart";
 import "package:ciyue/src/generated/i18n/app_localizations.dart";
 import "package:ciyue/ui/core/loading_dialog.dart";
+import "package:ciyue/ui/pages/settings/manage_dictionaries/dictionary_presets.dart";
 import "package:ciyue/ui/pages/settings/manage_dictionaries/web_dictionaries.dart";
 import "package:ciyue/ui/pages/settings/personal_dictionary/personal_dictionary_io.dart";
 import "package:ciyue/utils.dart";
@@ -1722,6 +1723,7 @@ class _GroupTile extends ConsumerWidget {
                           ),
                         ),
                       ),
+                      PresetRuleButton(group: group),
                       GroupDeleteButton(group: group),
                     ],
                   ),
@@ -1760,6 +1762,26 @@ class _GroupTile extends ConsumerWidget {
 class GroupDialog extends ConsumerWidget {
   const GroupDialog({super.key});
 
+  Widget _groupList(WidgetRef ref) {
+    return ReorderableListView(
+      shrinkWrap: true,
+      buildDefaultDragHandles: false,
+      onReorderItem: (oldIndex, newIndex) {
+        unawaited(
+          ref.read(dictManagerModelProvider).moveGroup(oldIndex, newIndex),
+        );
+      },
+      children: [
+        for (int i = 0; i < dictManager.groups.length; i++)
+          _GroupTile(
+            key: ValueKey(dictManager.groups[i].id),
+            group: dictManager.groups[i],
+            index: i,
+          ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
@@ -1780,21 +1802,11 @@ class GroupDialog extends ConsumerWidget {
       ),
       content: SizedBox(
         width: double.maxFinite,
-        child: ReorderableListView(
-          shrinkWrap: true,
-          buildDefaultDragHandles: false,
-          onReorderItem: (oldIndex, newIndex) {
-            unawaited(
-              ref.read(dictManagerModelProvider).moveGroup(oldIndex, newIndex),
-            );
-          },
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            for (int i = 0; i < dictManager.groups.length; i++)
-              _GroupTile(
-                key: ValueKey(dictManager.groups[i].id),
-                group: dictManager.groups[i],
-                index: i,
-              ),
+            const PresetQuickBar(),
+            Flexible(child: _groupList(ref)),
           ],
         ),
       ),

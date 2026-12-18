@@ -44,6 +44,12 @@ class _FakeWebDictionaryService implements WebDictionaryService {
   Future<void> update(int id, String name, WebDictionaryConfig config) async {}
 
   @override
+  Future<int> addEntryOnSameSite(int id, String name) async {
+    final source = created.firstWhere((d) => d.id == id);
+    return create(name, source.config);
+  }
+
+  @override
   Future<void> delete(int id) async {}
 
   @override
@@ -151,7 +157,7 @@ void main() {
     expect(find.byType(WebDictionaryFormDialog), findsNothing);
   });
 
-  testWidgets("import adds the static dictionaries of a pasted export", (
+  testWidgets("import adds the page and chat dictionaries of a pasted export", (
     tester,
   ) async {
     await pump(tester, () => const WebDictionaryImportDialog());
@@ -165,8 +171,9 @@ void main() {
     await settle(tester);
 
     final list = service.created;
-    expect(list.map((d) => d.name), ["A"]);
-    expect(dictModel.added, hasLength(1));
+    expect(list.map((d) => d.name), ["A", "AI"]);
+    expect(list.last.config.chat, isNotNull);
+    expect(dictModel.added, hasLength(2));
   });
 
   testWidgets("import shows an error for text that is not JSON", (

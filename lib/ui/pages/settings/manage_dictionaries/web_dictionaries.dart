@@ -7,9 +7,12 @@ import "package:ciyue/core/providers.dart";
 import "package:ciyue/database/app/app.dart";
 import "package:ciyue/repositories/dictionary.dart";
 import "package:ciyue/repositories/web_dictionary.dart";
+import "package:ciyue/services/ai.dart";
 import "package:ciyue/services/toast.dart";
 import "package:ciyue/src/generated/i18n/app_localizations.dart";
 import "package:ciyue/ui/core/word_display/web_dictionary_view.dart";
+import "package:ciyue/ui/pages/settings/manage_dictionaries/dictionary_presets.dart";
+import "package:ciyue/viewModels/dictionary_presets.dart";
 import "package:flutter/services.dart";
 import "package:flutter_riverpod/flutter_riverpod.dart";
 import "package:material_ui/material_ui.dart";
@@ -41,6 +44,9 @@ Future<void> showWebDictionaryMenu(BuildContext context) {
       builder: (sheetContext, ref, _) {
         final l10n = AppLocalizations.of(sheetContext)!;
         final preloadAll = ref.watch(webDictionaryPreloadAllProvider);
+        final maxLive = ref.watch(
+          dictionaryPresetsProvider.select((s) => s.maxLiveWebPages),
+        );
         return SafeArea(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -82,6 +88,18 @@ Future<void> showWebDictionaryMenu(BuildContext context) {
                   if (context.mounted) {
                     unawaited(ToastService.show(l10n.copied, context));
                   }
+                },
+              ),
+              ListTile(
+                key: const ValueKey("webDictMaxLiveTile"),
+                leading: const Icon(Icons.memory_outlined),
+                title: Text(l10n.webDictMaxLive),
+                subtitle: Text(
+                  maxLive == 0 ? l10n.webDictMaxLiveUnlimited : "$maxLive",
+                ),
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  unawaited(showMaxLiveWebPagesDialog(context));
                 },
               ),
               SwitchListTile(
@@ -129,6 +147,10 @@ class WebDictionaryFormDialog extends ConsumerStatefulWidget {
       _WebDictionaryFormDialogState();
 }
 
+/// What a web dictionary is: a page with the word in its address, an AI
+/// chat page the prompt is typed into, or an AI API.
+enum _WebDictKind { page, chat, api }
+
 class _WebDictionaryFormDialogState
     extends ConsumerState<WebDictionaryFormDialog> {
   late final TextEditingController _name;
@@ -141,7 +163,12 @@ class _WebDictionaryFormDialogState
   late final TextEditingController _translationPrompt;
   late bool _adBlock;
   late bool _autoDark;
-  late bool _isChat;
+  late _WebDictKind _kind;
+  late final TextEditingController _apiModel;
+  late final TextEditingController _apiPrompt;
+  late final TextEditingController _apiSentencePrompt;
+  late String _apiProvider;
+  late bool _apiManual;
   late bool _richEditor;
   late bool _autoSend;
   String? _nameError;
@@ -161,7 +188,19 @@ class _WebDictionaryFormDialogState
     _adBlock = config?.adBlock ?? true;
     _autoDark = config?.autoDarkMode ?? true;
     final chat = config?.chat;
-    _isChat = chat != null;
+    final api = config?.api;
+    _kind = api != null
+        ? _WebDictKind.api
+        : chat != null
+        ? _WebDictKind.chat
+        : _WebDictKind.page;
+    _apiProvider = api?.provider ?? "";
+    _apiModel = TextEditingController(text: api?.model ?? "");
+    _apiPrompt = TextEditingController(text: api?.prompt ?? "");
+    _apiSentencePrompt = TextEditingController(
+      text: api?.translationPrompt ?? "",
+    );
+    _apiManual = api?.manual ?? false;
     _input = TextEditingController(text: chat?.inputSelector ?? "");
     _submit = TextEditingController(text: chat?.submitSelector ?? "");
     _prompt = TextEditingController(text: chat?.prompt ?? "");
@@ -182,7 +221,27 @@ class _WebDictionaryFormDialogState
     _submit.dispose();
     _prompt.dispose();
     _translationPrompt.dispose();
+    _apiModel.dispose();
+    _apiPrompt.dispose();
+    _apiSentencePrompt.dispose();
     super.dispose();
+  }
+
+  bool get _isChat => _kind == _WebDictKind.chat;
+
+  bool get _isApi => _kind == _WebDictKind.api;
+
+  void _setKind(_WebDictKind kind, AppLocalizations l10n) {
+    setState(() {
+      _kind = kind;
+      // A new API dictionary starts from prompts that work, to edit.
+      if (kind == _WebDictKind.api &&
+          _apiPrompt.text.isEmpty &&
+          _apiSentencePrompt.text.isEmpty) {
+        _apiPrompt.text = l10n.webDictApiPromptDefault;
+        _apiSentencePrompt.text = l10n.webDictApiSentencePromptDefault;
+      }
+    });
   }
 
   Future<void> _save() async {
@@ -190,7 +249,17 @@ class _WebDictionaryFormDialogState
     final name = _name.text.trim();
     final existingChat = widget.existing?.config.chat;
     final config = WebDictionaryConfig(
-      urlTemplate: _url.text.trim(),
+      site: widget.existing?.config.site ?? "",
+      api: _isApi
+          ? WebDictionaryApi(
+              provider: _apiProvider,
+              model: _apiModel.text.trim(),
+              prompt: _apiPrompt.text,
+              translationPrompt: _apiSentencePrompt.text,
+              manual: _apiManual,
+            )
+          : null,
+      urlTemplate: _isApi ? "" : _url.text.trim(),
       css: _css.text,
       spaceReplacement: _space.text.trim(),
       adBlock: _adBlock,
@@ -261,6 +330,88 @@ class _WebDictionaryFormDialogState
     if (!mounted) return;
     unawaited(ToastService.show(l10n.webDictSaved, context));
     Navigator.of(context).pop();
+  }
+
+  List<Widget> _apiFields(AppLocalizations l10n) {
+    final providers = ModelProviderManager.modelProviders;
+    return [
+      const SizedBox(height: 12),
+      DropdownButtonFormField<String>(
+        key: const ValueKey("webDictApiProvider"),
+        initialValue: providers.containsKey(_apiProvider) ? _apiProvider : "",
+        decoration: InputDecoration(labelText: l10n.webDictApiProvider),
+        items: [
+          DropdownMenuItem(
+            value: "",
+            child: Text(l10n.webDictApiProviderDefault),
+          ),
+          for (final entry in providers.entries)
+            DropdownMenuItem(
+              value: entry.key,
+              child: Text(entry.value.displayedName),
+            ),
+        ],
+        onChanged: (value) => setState(() => _apiProvider = value ?? ""),
+      ),
+      const SizedBox(height: 12),
+      TextField(
+        key: const ValueKey("webDictApiModel"),
+        controller: _apiModel,
+        autocorrect: false,
+        decoration: InputDecoration(
+          labelText: l10n.webDictApiModel,
+          helperText: l10n.webDictApiModelHint,
+          helperMaxLines: 2,
+        ),
+      ),
+      const SizedBox(height: 12),
+      TextField(
+        key: const ValueKey("webDictApiPrompt"),
+        controller: _apiPrompt,
+        minLines: 2,
+        maxLines: 6,
+        decoration: InputDecoration(
+          labelText: l10n.webDictPrompt,
+          helperText: l10n.webDictPromptHint,
+          helperMaxLines: 3,
+          alignLabelWithHint: true,
+        ),
+      ),
+      const SizedBox(height: 12),
+      TextField(
+        key: const ValueKey("webDictApiSentencePrompt"),
+        controller: _apiSentencePrompt,
+        minLines: 2,
+        maxLines: 6,
+        decoration: InputDecoration(
+          labelText: l10n.webDictTranslationPrompt,
+          helperText: l10n.webDictTranslationPromptHint,
+          helperMaxLines: 3,
+          alignLabelWithHint: true,
+        ),
+      ),
+      SwitchListTile(
+        key: const ValueKey("webDictApiManual"),
+        contentPadding: EdgeInsets.zero,
+        title: Text(l10n.webDictApiManual),
+        subtitle: Text(l10n.webDictApiManualDescription),
+        value: _apiManual,
+        onChanged: (value) => setState(() => _apiManual = value),
+      ),
+      const SizedBox(height: 4),
+      Text(l10n.webDictApiNote, style: Theme.of(context).textTheme.bodySmall),
+    ];
+  }
+
+  /// How many other entries share this one's site settings.
+  int get _sharedWith {
+    final site = widget.existing?.config.site ?? "";
+    if (site.isEmpty) return 0;
+    return webDictionaryStore
+        .all()
+        .entries
+        .where((e) => e.key != widget.existing!.id && e.value.site == site)
+        .length;
   }
 
   List<Widget> _chatFields(AppLocalizations l10n) {
@@ -355,81 +506,96 @@ class _WebDictionaryFormDialogState
                 ),
               ),
               const SizedBox(height: 12),
-              SegmentedButton<bool>(
+              SegmentedButton<_WebDictKind>(
                 key: const ValueKey("webDictKind"),
                 segments: [
                   ButtonSegment(
-                    value: false,
+                    value: _WebDictKind.page,
                     label: Text(l10n.webDictKindStatic),
                     icon: const Icon(Icons.public),
                   ),
                   ButtonSegment(
-                    value: true,
+                    value: _WebDictKind.chat,
                     label: Text(l10n.webDictKindChat),
                     icon: const Icon(Icons.forum_outlined),
                   ),
-                ],
-                selected: {_isChat},
-                onSelectionChanged: (value) =>
-                    setState(() => _isChat = value.first),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                key: const ValueKey("webDictUrl"),
-                controller: _url,
-                keyboardType: TextInputType.url,
-                autocorrect: false,
-                decoration: InputDecoration(
-                  labelText: l10n.webDictUrl,
-                  helperText: _isChat
-                      ? l10n.webDictUrlChatHint
-                      : l10n.webDictUrlHint,
-                  helperMaxLines: 3,
-                  errorText: _urlError,
-                  errorMaxLines: 2,
-                ),
-              ),
-              if (_isChat) ..._chatFields(l10n),
-              if (!_isChat) ...[
-                const SizedBox(height: 12),
-                TextField(
-                  key: const ValueKey("webDictSpace"),
-                  controller: _space,
-                  autocorrect: false,
-                  decoration: InputDecoration(
-                    labelText: l10n.webDictSpace,
-                    helperText: l10n.webDictSpaceHint,
+                  ButtonSegment(
+                    value: _WebDictKind.api,
+                    label: Text(l10n.webDictKindApi),
+                    icon: const Icon(Icons.auto_awesome_outlined),
                   ),
+                ],
+                selected: {_kind},
+                onSelectionChanged: (value) => _setKind(value.first, l10n),
+              ),
+              if (_sharedWith > 0) ...[
+                const SizedBox(height: 8),
+                Text(
+                  l10n.webDictSharedSite(_sharedWith),
+                  key: const ValueKey("webDictSharedSite"),
+                  style: Theme.of(context).textTheme.bodySmall,
                 ),
               ],
-              const SizedBox(height: 12),
-              TextField(
-                key: const ValueKey("webDictCss"),
-                controller: _css,
-                autocorrect: false,
-                minLines: 3,
-                maxLines: 8,
-                style: const TextStyle(fontFamily: "monospace", fontSize: 13),
-                decoration: InputDecoration(
-                  labelText: l10n.webDictCss,
-                  helperText: l10n.webDictCssHint,
-                  helperMaxLines: 2,
-                  alignLabelWithHint: true,
+              if (_isApi) ..._apiFields(l10n),
+              if (!_isApi) ...[
+                const SizedBox(height: 12),
+                TextField(
+                  key: const ValueKey("webDictUrl"),
+                  controller: _url,
+                  keyboardType: TextInputType.url,
+                  autocorrect: false,
+                  decoration: InputDecoration(
+                    labelText: l10n.webDictUrl,
+                    helperText: _isChat
+                        ? l10n.webDictUrlChatHint
+                        : l10n.webDictUrlHint,
+                    helperMaxLines: 3,
+                    errorText: _urlError,
+                    errorMaxLines: 2,
+                  ),
                 ),
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(l10n.webDictAdBlock),
-                subtitle: Text(l10n.webDictAdBlockDescription),
-                value: _adBlock,
-                onChanged: (value) => setState(() => _adBlock = value),
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(l10n.webDictAutoDark),
-                value: _autoDark,
-                onChanged: (value) => setState(() => _autoDark = value),
-              ),
+                if (_isChat) ..._chatFields(l10n),
+                if (!_isChat) ...[
+                  const SizedBox(height: 12),
+                  TextField(
+                    key: const ValueKey("webDictSpace"),
+                    controller: _space,
+                    autocorrect: false,
+                    decoration: InputDecoration(
+                      labelText: l10n.webDictSpace,
+                      helperText: l10n.webDictSpaceHint,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                TextField(
+                  key: const ValueKey("webDictCss"),
+                  controller: _css,
+                  autocorrect: false,
+                  minLines: 3,
+                  maxLines: 8,
+                  style: const TextStyle(fontFamily: "monospace", fontSize: 13),
+                  decoration: InputDecoration(
+                    labelText: l10n.webDictCss,
+                    helperText: l10n.webDictCssHint,
+                    helperMaxLines: 2,
+                    alignLabelWithHint: true,
+                  ),
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(l10n.webDictAdBlock),
+                  subtitle: Text(l10n.webDictAdBlockDescription),
+                  value: _adBlock,
+                  onChanged: (value) => setState(() => _adBlock = value),
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(l10n.webDictAutoDark),
+                  value: _autoDark,
+                  onChanged: (value) => setState(() => _autoDark = value),
+                ),
+              ],
             ],
           ),
         ),
@@ -618,6 +784,44 @@ class _WebDictionaryCardState extends ConsumerState<WebDictionaryCard> {
     ref.read(manageDictionariesModelProvider).update();
   }
 
+  /// Adds another entry on this dictionary's site and opens it, so the
+  /// new entry gets its own name and prompts.
+  Future<void> _addSameSite() async {
+    final l10n = AppLocalizations.of(context)!;
+    final service = ref.read(webDictionaryServiceProvider);
+    try {
+      final id = await service.addEntryOnSameSite(
+        _id,
+        l10n.webDictSameSiteName(_title),
+      );
+      await _enable(ref, id);
+      ref.read(manageDictionariesModelProvider).update();
+      final config = webDictionaryStore.get(id);
+      if (!mounted || config == null) return;
+      unawaited(
+        showWebDictionaryForm(
+          context,
+          existing: (
+            id: id,
+            name: l10n.webDictSameSiteName(_title),
+            config: config,
+          ),
+        ),
+      );
+    } catch (e, stackTrace) {
+      talker.error("Failed to add a web dictionary entry", e, stackTrace);
+      if (mounted) {
+        unawaited(
+          ToastService.show(
+            l10n.errorDetails(e.toString()),
+            context,
+            type: ToastType.error,
+          ),
+        );
+      }
+    }
+  }
+
   void _showActions() {
     final l10n = AppLocalizations.of(context)!;
     final config = webDictionaryStore.get(_id);
@@ -641,6 +845,17 @@ class _WebDictionaryCardState extends ConsumerState<WebDictionaryCard> {
                         existing: (id: _id, name: _title, config: config),
                       ),
                     );
+                  },
+                ),
+              if (config != null && (config.isChat || config.isApi))
+                ListTile(
+                  key: const ValueKey("webDictAddSameSite"),
+                  leading: const Icon(Icons.library_add_outlined),
+                  title: Text(l10n.webDictAddSameSite),
+                  subtitle: Text(l10n.webDictAddSameSiteDescription),
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    unawaited(_addSameSite());
                   },
                 ),
               if (config != null)
@@ -692,8 +907,12 @@ class _WebDictionaryCardState extends ConsumerState<WebDictionaryCard> {
     final colorScheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context)!;
     final isEnabled = dictManager.contain(_id);
-    final url = webDictionaryStore.get(_id)?.urlTemplate ?? "";
-    final host = Uri.tryParse(url)?.host ?? url;
+    final config = webDictionaryStore.get(_id);
+    final url = config?.urlTemplate ?? "";
+    final api = config?.api;
+    final host = api != null
+        ? "API · ${api.provider.isEmpty ? l10n.webDictApiProviderDefault : (ModelProviderManager.modelProviders[api.provider]?.displayedName ?? api.provider)}"
+        : (Uri.tryParse(url)?.host ?? url);
     return Card(
       key: ValueKey(_id),
       elevation: 0,
@@ -709,7 +928,14 @@ class _WebDictionaryCardState extends ConsumerState<WebDictionaryCard> {
         ),
       ),
       child: ListTile(
-        leading: Icon(Icons.public_rounded, color: colorScheme.primary),
+        leading: Icon(
+          api != null
+              ? Icons.auto_awesome_outlined
+              : config?.isChat == true
+              ? Icons.forum_outlined
+              : Icons.public_rounded,
+          color: colorScheme.primary,
+        ),
         title: Text(_title, maxLines: 1, overflow: TextOverflow.ellipsis),
         subtitle: Text(host, maxLines: 1, overflow: TextOverflow.ellipsis),
         onTap: _showActions,

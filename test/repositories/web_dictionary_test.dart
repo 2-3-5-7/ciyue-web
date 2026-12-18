@@ -564,4 +564,116 @@ void main() {
       expect(isWebDictionaryAdUrl("not a url"), isFalse);
     });
   });
+
+  group("API dictionaries", () {
+    const api = WebDictionaryApi(
+      provider: "deepseek",
+      model: "deepseek-chat",
+      prompt: "Explain <word>",
+      translationPrompt: "Translate <word>",
+    );
+
+    test("keeps its settings through JSON", () {
+      const config = WebDictionaryConfig(urlTemplate: "", api: api);
+      final back = WebDictionaryConfig.fromJson(
+        jsonDecode(jsonEncode(config.toJson())) as Map<String, dynamic>,
+      );
+      expect(back, config);
+      expect(back.isApi, isTrue);
+      expect(back.problem, isNull);
+    });
+
+    test("picks the word or the sentence prompt", () {
+      expect(api.promptFor("Haus"), "Explain Haus");
+      expect(
+        api.promptFor("Ich gehe nach Hause."),
+        "Translate Ich gehe nach Hause.",
+      );
+      expect(
+        const WebDictionaryApi(prompt: "P <word>").promptFor("a b c d"),
+        "P a b c d",
+      );
+    });
+
+    test("export writes ciyueApi and import reads it back", () {
+      final json = exportDictionariezJson([
+        (
+          name: "DeepSeek 查词",
+          config: const WebDictionaryConfig(urlTemplate: "", api: api),
+        ),
+      ]);
+      final list = jsonDecode(json) as List;
+      expect((list.single as Map).containsKey("windowUrl"), isFalse);
+      final result = parseDictionariezJson(json);
+      expect(result.apiCount, 1);
+      expect(result.dictionaries.single.name, "DeepSeek 查词");
+      expect(result.dictionaries.single.config.api, api);
+    });
+  });
+
+  group("entries on one site", () {
+    late AppDatabase db;
+    late WebDictionaryStore store;
+    late WebDictionaryService service;
+
+    setUp(() {
+      db = AppDatabase(NativeDatabase.memory());
+      store = WebDictionaryStore.memory();
+      service = WebDictionaryService(db, store);
+    });
+
+    tearDown(() => db.close());
+
+    const chatPage = WebDictionaryConfig(
+      urlTemplate: "https://chat.example.com/",
+      css: ".ad { display: none; }",
+      chat: WebDictionaryChat(
+        inputSelector: "textarea",
+        prompt: "Explain <word>",
+      ),
+    );
+
+    test("withSharedFrom takes the site settings and keeps the prompts", () {
+      final own = chatPage.copyWith(
+        chat: () => chatPage.chat!.copyWith(prompt: "Translate <word>"),
+      );
+      final source = chatPage.copyWith(
+        css: "",
+        chat: () => chatPage.chat!.copyWith(inputSelector: ".editor"),
+      );
+      final shared = own.withSharedFrom(source);
+      expect(shared.css, "");
+      expect(shared.chat!.inputSelector, ".editor");
+      expect(shared.chat!.prompt, "Translate <word>");
+    });
+
+    test("a new entry on the same site shares later site changes", () async {
+      final first = await service.create("DeepSeek 查词", chatPage);
+      final second = await service.addEntryOnSameSite(first, "DeepSeek 查句");
+      expect(store.get(first)!.site, isNotEmpty);
+      expect(store.get(second)!.site, store.get(first)!.site);
+
+      await service.update(
+        second,
+        "DeepSeek 查句",
+        store
+            .get(second)!
+            .copyWith(
+              css: ".new { display: none; }",
+              chat: () => chatPage.chat!.copyWith(prompt: "Sentence <word>"),
+            ),
+      );
+      expect(store.get(first)!.css, ".new { display: none; }");
+      expect(store.get(first)!.chat!.prompt, "Explain <word>");
+      expect(store.get(second)!.chat!.prompt, "Sentence <word>");
+    });
+
+    test("entries on other sites are left alone", () async {
+      final a = await service.create("A", chatPage);
+      await service.addEntryOnSameSite(a, "A2");
+      final other = await service.create("B", chatPage);
+      await service.update(a, "A", store.get(a)!.copyWith(css: "x"));
+      expect(store.get(other)!.css, chatPage.css);
+    });
+  });
 }

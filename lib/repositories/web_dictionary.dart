@@ -118,18 +118,11 @@ class WebDictionaryChat {
 
   /// The text to type for [word]. A phrase of several words, or anything
   /// ending like a sentence, uses [translationPrompt] when there is one.
-  String promptFor(String word) {
-    final text = word.trim().replaceAll(RegExp(r"\s+"), " ");
-    final template =
-        isWebDictionarySentence(text) && translationPrompt.trim().isNotEmpty
-        ? translationPrompt
-        : prompt;
-    if (template.trim().isEmpty) return text;
-    return template
-        .replaceAll(webDictionaryWordPlaceholder, text)
-        .replaceAll(webDictionaryLanguagePlaceholder, "")
-        .replaceAll(webDictionarySentencePlaceholder, "");
-  }
+  String promptFor(String word) => fillWebDictionaryPrompt(
+    word,
+    prompt: prompt,
+    sentencePrompt: translationPrompt,
+  );
 
   @override
   bool operator ==(Object other) =>
@@ -152,6 +145,109 @@ class WebDictionaryChat {
     richEditor,
     autoSend,
   );
+}
+
+/// The prompt for [word]: [sentencePrompt] when the text reads as a
+/// sentence and there is one, else [prompt], with the placeholders filled.
+/// An empty template gives the text itself.
+String fillWebDictionaryPrompt(
+  String word, {
+  required String prompt,
+  required String sentencePrompt,
+}) {
+  final text = word.trim().replaceAll(RegExp(r"\s+"), " ");
+  final template =
+      isWebDictionarySentence(text) && sentencePrompt.trim().isNotEmpty
+      ? sentencePrompt
+      : prompt;
+  if (template.trim().isEmpty) return text;
+  return template
+      .replaceAll(webDictionaryWordPlaceholder, text)
+      .replaceAll(webDictionaryLanguagePlaceholder, "")
+      .replaceAll(webDictionarySentencePlaceholder, "");
+}
+
+/// A dictionary answered by an AI API instead of a page. The service, its
+/// key and its address are set once in Ciyue's AI settings and shared by
+/// every API dictionary that uses that service; a dictionary only picks
+/// the service, optionally another model, and its prompts.
+class WebDictionaryApi {
+  /// AI settings provider id (`openai`, `deepseek`, …). Empty follows the
+  /// provider chosen in AI settings.
+  final String provider;
+
+  /// Model id. Empty uses the model saved for the provider.
+  final String model;
+
+  /// Prompt for a word; `<word>` becomes the looked-up text.
+  final String prompt;
+
+  /// Prompt for a phrase or sentence. Empty uses [prompt].
+  final String translationPrompt;
+
+  /// Wait for a press before asking, instead of asking on every lookup.
+  final bool manual;
+
+  const WebDictionaryApi({
+    this.provider = "",
+    this.model = "",
+    this.prompt = "",
+    this.translationPrompt = "",
+    this.manual = false,
+  });
+
+  factory WebDictionaryApi.fromJson(Map<String, dynamic> json) {
+    return WebDictionaryApi(
+      provider: json["provider"] as String? ?? "",
+      model: json["model"] as String? ?? "",
+      prompt: json["prompt"] as String? ?? "",
+      translationPrompt: json["translationPrompt"] as String? ?? "",
+      manual: json["manual"] as bool? ?? false,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    "provider": provider,
+    "model": model,
+    "prompt": prompt,
+    "translationPrompt": translationPrompt,
+    "manual": manual,
+  };
+
+  WebDictionaryApi copyWith({
+    String? provider,
+    String? model,
+    String? prompt,
+    String? translationPrompt,
+    bool? manual,
+  }) {
+    return WebDictionaryApi(
+      provider: provider ?? this.provider,
+      model: model ?? this.model,
+      prompt: prompt ?? this.prompt,
+      translationPrompt: translationPrompt ?? this.translationPrompt,
+      manual: manual ?? this.manual,
+    );
+  }
+
+  String promptFor(String word) => fillWebDictionaryPrompt(
+    word,
+    prompt: prompt,
+    sentencePrompt: translationPrompt,
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      other is WebDictionaryApi &&
+      other.provider == provider &&
+      other.model == model &&
+      other.prompt == prompt &&
+      other.translationPrompt == translationPrompt &&
+      other.manual == manual;
+
+  @override
+  int get hashCode =>
+      Object.hash(provider, model, prompt, translationPrompt, manual);
 }
 
 /// Whether [text] reads as a sentence or phrase rather than one word:
@@ -188,6 +284,14 @@ class WebDictionaryConfig {
   /// into it. Its URL then needs no [webDictionaryWordPlaceholder].
   final WebDictionaryChat? chat;
 
+  /// Set when the dictionary asks an AI API. It then has no page at all.
+  final WebDictionaryApi? api;
+
+  /// Dictionaries with the same non-empty [site] are entries on one site
+  /// or service, each with its own prompts. Saving one copies the shared
+  /// settings (see [withSharedFrom]) to the others.
+  final String site;
+
   const WebDictionaryConfig({
     required this.urlTemplate,
     this.css = "",
@@ -195,9 +299,43 @@ class WebDictionaryConfig {
     this.adBlock = true,
     this.autoDarkMode = true,
     this.chat,
+    this.api,
+    this.site = "",
   });
 
   bool get isChat => chat != null;
+
+  bool get isApi => api != null;
+
+  /// This entry with the site settings of [source] and its own prompts:
+  /// the address, CSS, switches and selectors for a chat page, the
+  /// service and model for an API.
+  WebDictionaryConfig withSharedFrom(WebDictionaryConfig source) {
+    final ownChat = chat;
+    final sourceChat = source.chat;
+    final ownApi = api;
+    final sourceApi = source.api;
+    return copyWith(
+      urlTemplate: source.urlTemplate,
+      css: source.css,
+      spaceReplacement: source.spaceReplacement,
+      adBlock: source.adBlock,
+      autoDarkMode: source.autoDarkMode,
+      chat: () => ownChat != null && sourceChat != null
+          ? ownChat.copyWith(
+              inputSelector: sourceChat.inputSelector,
+              submitSelector: sourceChat.submitSelector,
+              richEditor: sourceChat.richEditor,
+            )
+          : ownChat,
+      api: () => ownApi != null && sourceApi != null
+          ? ownApi.copyWith(
+              provider: sourceApi.provider,
+              model: sourceApi.model,
+            )
+          : ownApi,
+    );
+  }
 
   factory WebDictionaryConfig.fromJson(Map<String, dynamic> json) {
     return WebDictionaryConfig(
@@ -211,6 +349,12 @@ class WebDictionaryConfig {
               (json["chat"] as Map).cast<String, dynamic>(),
             )
           : null,
+      api: json["api"] is Map
+          ? WebDictionaryApi.fromJson(
+              (json["api"] as Map).cast<String, dynamic>(),
+            )
+          : null,
+      site: json["site"] as String? ?? "",
     );
   }
 
@@ -221,6 +365,8 @@ class WebDictionaryConfig {
     "adBlock": adBlock,
     "autoDarkMode": autoDarkMode,
     if (chat != null) "chat": chat!.toJson(),
+    if (api != null) "api": api!.toJson(),
+    if (site.isNotEmpty) "site": site,
   };
 
   WebDictionaryConfig copyWith({
@@ -230,6 +376,8 @@ class WebDictionaryConfig {
     bool? adBlock,
     bool? autoDarkMode,
     WebDictionaryChat? Function()? chat,
+    WebDictionaryApi? Function()? api,
+    String? site,
   }) {
     return WebDictionaryConfig(
       urlTemplate: urlTemplate ?? this.urlTemplate,
@@ -238,6 +386,8 @@ class WebDictionaryConfig {
       adBlock: adBlock ?? this.adBlock,
       autoDarkMode: autoDarkMode ?? this.autoDarkMode,
       chat: chat != null ? chat() : this.chat,
+      api: api != null ? api() : this.api,
+      site: site ?? this.site,
     );
   }
 
@@ -267,7 +417,9 @@ class WebDictionaryConfig {
       other.spaceReplacement == spaceReplacement &&
       other.adBlock == adBlock &&
       other.autoDarkMode == autoDarkMode &&
-      other.chat == chat;
+      other.chat == chat &&
+      other.api == api &&
+      other.site == site;
 
   @override
   int get hashCode => Object.hash(
@@ -277,10 +429,14 @@ class WebDictionaryConfig {
     adBlock,
     autoDarkMode,
     chat,
+    api,
+    site,
   );
 
   /// Why this config cannot be saved, or null when it can.
   WebDictionaryUrlProblem? get problem {
+    // An API dictionary has no page; its service is checked in AI settings.
+    if (api != null) return null;
     final chat = this.chat;
     if (chat == null) return validateWebDictionaryUrl(urlTemplate);
     final urlProblem = validateWebDictionaryUrl(
@@ -328,12 +484,17 @@ class WebDictionaryImportResult {
   /// Chat dictionaries read; they are in [dictionaries] too.
   final int chatCount;
 
+  /// API dictionaries read (Ciyue's own `ciyueApi` entries); they are in
+  /// [dictionaries] too.
+  final int apiCount;
+
   /// Entries with no name or no usable URL.
   final int skippedInvalid;
 
   const WebDictionaryImportResult({
     required this.dictionaries,
     this.chatCount = 0,
+    this.apiCount = 0,
     this.skippedInvalid = 0,
   });
 }
@@ -361,6 +522,7 @@ WebDictionaryImportResult parseDictionariezJson(String text) {
 
   final dictionaries = <ImportedWebDictionary>[];
   var chatCount = 0;
+  var apiCount = 0;
   var skippedInvalid = 0;
   for (final item in items) {
     if (item is! Map) {
@@ -372,6 +534,22 @@ WebDictionaryImportResult parseDictionariezJson(String text) {
     final name = text("dictName").trim();
     final url = text("windowUrl").trim();
     final inputSelector = text("inputSelector").trim();
+    final apiJson = map["ciyueApi"];
+    if (apiJson is Map) {
+      if (name.isEmpty) {
+        skippedInvalid++;
+        continue;
+      }
+      apiCount++;
+      dictionaries.add((
+        name: name,
+        config: WebDictionaryConfig(
+          urlTemplate: "",
+          api: WebDictionaryApi.fromJson(apiJson.cast<String, dynamic>()),
+        ),
+      ));
+      continue;
+    }
     final isChat =
         inputSelector.isNotEmpty ||
         map["prompt"] != null ||
@@ -406,6 +584,7 @@ WebDictionaryImportResult parseDictionariezJson(String text) {
   return WebDictionaryImportResult(
     dictionaries: dictionaries,
     chatCount: chatCount,
+    apiCount: apiCount,
     skippedInvalid: skippedInvalid,
   );
 }
@@ -417,7 +596,11 @@ String exportDictionariezJson(List<ImportedWebDictionary> dictionaries) {
     for (final dict in dictionaries)
       {
         "dictName": dict.name,
-        "windowUrl": dict.config.urlTemplate,
+        // API dictionaries are Ciyue's own; Dictionariez skips the entry.
+        if (dict.config.api != null)
+          "ciyueApi": dict.config.api!.toJson()
+        else
+          "windowUrl": dict.config.urlTemplate,
         if (dict.config.css.isNotEmpty) "css": dict.config.css,
         if (dict.config.spaceReplacement.isNotEmpty)
           "fixSpaceInWords": dict.config.spaceReplacement,
@@ -444,7 +627,7 @@ Map<String, Object>? _chatExport(WebDictionaryChat? chat) {
   };
 }
 
-/// Preference keys. Both are on the app's preferences allow list.
+/// Preference keys. All are on the app's preferences allow list.
 const webDictionariesPrefsKey = "webDictionaries";
 const webDictionaryPreloadAllPrefsKey = "webDictionaryPreloadAll";
 
@@ -507,6 +690,10 @@ class WebDictionaryStore {
   );
 }
 
+/// A new key for [WebDictionaryConfig.site].
+String newWebDictionarySiteKey() =>
+    "site-${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}";
+
 WebDictionaryStore? _defaultStore;
 
 /// The store the app uses. Tests may replace it.
@@ -561,10 +748,36 @@ class WebDictionaryService {
       throw ArgumentError("Invalid URL template: ${problem.name}");
     }
     await _dictionaryListDao.updateTitle(id, title);
-    await store.put(
-      id,
-      config.copyWith(urlTemplate: config.urlTemplate.trim()),
-    );
+    final saved = config.copyWith(urlTemplate: config.urlTemplate.trim());
+    await store.put(id, saved);
+    await _shareSite(id, saved);
+  }
+
+  /// Copies the site settings of [source] to the other entries of its
+  /// site, so a fixed selector or a new model reaches all of them.
+  Future<void> _shareSite(int id, WebDictionaryConfig source) async {
+    if (source.site.isEmpty) return;
+    for (final entry in store.all().entries) {
+      if (entry.key == id || entry.value.site != source.site) continue;
+      final shared = entry.value.withSharedFrom(source);
+      if (shared != entry.value) await store.put(entry.key, shared);
+    }
+  }
+
+  /// Adds another entry on the same site as [id], named [name], with the
+  /// same prompts to start from. Both entries then share their site
+  /// settings. Returns the new entry's id.
+  Future<int> addEntryOnSameSite(int id, String name) async {
+    final original = store.get(id);
+    if (original == null) {
+      throw ArgumentError("No web dictionary with id $id");
+    }
+    var config = original;
+    if (config.site.isEmpty) {
+      config = config.copyWith(site: newWebDictionarySiteKey());
+      await store.put(id, config);
+    }
+    return create(name, config);
   }
 
   Future<void> delete(int id) async {
