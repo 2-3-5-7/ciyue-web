@@ -1,0 +1,27 @@
+# 网页词典（ciyue-web 分支）
+
+这一组文档（放在 `docs-web/`，不放 `docs/`，免得触发上游的文档网站部署）讲 ciyue-web 在 Ciyue 之上加的“网页词典”：把在线词典网页当成一本词典，和本地 MDict/StarDict 词典一起查。
+
+| 文档 | 内容 | 状态 |
+| --- | --- | --- |
+| [web-dictionaries.md](web-dictionaries.md) | 功能说明：添加、导入、查词、标签页预加载 | M1 已完成 |
+| [config-fields.md](config-fields.md) | 每个配置字段的含义、默认值、存在哪里 | M1 已完成 |
+| [import-format.md](import-format.md) | Dictionariez JSON 导入导出格式、字段对照 | M1 已完成 |
+| [testing.md](testing.md) | 自动测试覆盖了什么、手工测试用例、只能真机做的检查 | M1 已完成 |
+| [sync.md](sync.md) | 配置同步的计划 | M4 计划中 |
+| [anki.md](anki.md) | 和 Anki 联动的计划 | M6 计划中 |
+
+## 里程碑
+
+- **M1 静态网页词典**：网址模板 + 注入 CSS + 去广告，标签页可同时加载全部词典。
+- **M2 动态网页词典**（AI 对话页）：把提示词填进输入框，只在用户按下按钮后发送一次。
+- **M3 API 词典**：多个接口词典并发查询。
+- **M4 配置同步**：词典配置随备份、云同步走；API 密钥不同步。
+- **M5** 德语词形还原、iOS。
+- **M6** Anki 联动。
+
+## 设计原则
+
+- 新代码放在独立文件里，对上游 Ciyue 只改少量“钩子”，方便以后合并上游更新。
+- 配置存在 SharedPreferences 里，不改数据库表结构，避免和上游的数据库迁移冲突。
+- 不复制 Dictionariez 的代码（GPL）；只读取它公开的 JSON 配置格式。

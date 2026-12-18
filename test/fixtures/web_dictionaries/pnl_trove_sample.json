@@ -1,0 +1,27 @@
+[
+  {
+    "dictName": "Reverso (DE-EN)",
+    "windowUrl": "https://dictionary.reverso.net/german-english/<word>",
+    "css": "app-root > *:not(app-translation-page), app-translation-page > *:not(.translation-page__grid), .translation-page__grid > *:not(main), app-context-view-switch, .context-list__suggestions-container, .example-list__see-more-wrapper, .context-list__see-more-translations, .syn-ant-block__more, .translation-page__neighbor-wrapper, .translation-header__ads-container, app-ads-block { display: none !important; } main { padding-top: 35px !important; }",
+    "noAdBlocker": true
+  },
+  {
+    "dictName": "Eudic German [Lemma] (zh-CN)",
+    "windowUrl": "https://dict.w0w.qzz.io/?w=<word>&d=eudic",
+    "css": "body > *:not(#body) { display: none !important; }\n#body > *:not(#bodycontent) { display: none !important; }\n#bodycontent > *:not(#dict-body) { display: none !important; }\n#bodycontent { padding-left: 0 !important; padding-right: 0 !important; min-width: 0 !important; }\n#dict-body { padding: 35px 12px 12px 12px !important; box-sizing: border-box !important; min-width: 0 !important; }\n#exp-head { width: auto !important; }\n.ui-tabs-nav { width: auto !important; height: auto !important; display: flex !important; flex-wrap: wrap !important; }\n#customize-tabs, #masker, .wordsRating, #noteRelate, #addNote { display: none !important; }\n#cg_table table th, #cg_table table td { min-width: 0 !important; }\nhtml, body { overflow-x: hidden !important; max-width: 100vw !important; }\nins.adsbygoogle, .google-auto-placed, [data-google-ad-efd], .google-aiuf, .goog-rentries, [data-google-container-id], [data-google-query-id], [id^=\"aswift_\"], iframe[name^=\"google_ads\"], #google_esf, .google-anno-skip, .goog-rentry { display: none !important; }\n.adsInfo, .adsInfo ~ p { display: none !important; }\n*:has(+ .adsInfo) { display: none !important; }\nhtml > ins.adsbygoogle, html > [id^=\"google-anno\"], html > [id^=\"google_\"], html > .google-auto-placed, html > [class*=\"adsbygoogle\"] { visibility: hidden !important; transform: scale(0) !important; clip-path: inset(100%) !important; width: 0 !important; height: 0 !important; max-width: 0 !important; max-height: 0 !important; pointer-events: none !important; }\n#google-anno-sa, #google-anno-sa-glow, .google-anno-sa-qtx, .google-anno-sa-intent-icon, #gda { display: none !important; }"
+  },
+  {
+    "dictName": "Cambridge [Lemma] (DE-EN)",
+    "windowUrl": "https://dict.w0w.qzz.io/?w=<word>&d=cambridge",
+    "css": "header, footer, nav, aside, amp-sidebar, .topNavBar, #searchBar, .hfr-s, .hdn.hdb-m.hfl-m, .ctop, [id^=\"ad_\"], .wordlist-add-button, .entry-body > h1, *:has(~ .normal-entry):not(.cid), .definition-src, .degs > *:last-child, .dsource, div:has(> #stickyslot_placeholder), .entry-body + div { display: none !important; } article#page-content { float: none !important; width: 100% !important; max-width: 800px !important; margin: 0 auto !important; padding: 20px !important; } .exemple-desktop table { margin-bottom: 0 !important; } .cc { padding-top: 35px !important; } .x { padding: 0 !important; } .lbb.lb-cm { padding-bottom: 10px !important; } @media screen and (max-width: 768px) { .exemple-desktop { display: none !important; } .exemple-mobile { display: block !important; } } @media screen and (min-width: 769px) { .exemple-mobile { display: none !important; } }"
+  },
+  {
+    "dictName": "DeepSeek (shape only)",
+    "windowUrl": "https://chat.deepseek.com/",
+    "inputSelector": "textarea",
+    "submitButtonSelector": "div[role=button]",
+    "prompt": "Explain <word>",
+    "promptWithContext": "Explain <word> in: <sentence>",
+    "translationPrompt": "Translate: <sentence>"
+  }
+]

@@ -1,4 +1,5 @@
 import "dart:convert";
+import "dart:io";
 
 import "package:ciyue/core/app_initialization.dart";
 import "package:ciyue/database/app/app.dart";
@@ -349,5 +350,69 @@ void main() {
       preferencesAllowList,
       containsAll([webDictionariesPrefsKey, webDictionaryPreloadAllPrefsKey]),
     );
+  });
+
+  group("Dictionariez Trove configs from pnl.dev", () {
+    // Copied as posted on pnl.dev (Dictionariez Trove, Sept 2026). The
+    // DeepSeek entry keeps only the shape of an AI dictionary.
+    final text = File("test/fixtures/web_dictionaries/pnl_trove_sample.json")
+        .readAsStringSync();
+
+    test("imports the static ones with their CSS untouched", () {
+      final result = parseDictionariezJson(text);
+      expect(result.dictionaries.map((d) => d.name), [
+        "Reverso (DE-EN)",
+        "Eudic German [Lemma] (zh-CN)",
+        "Cambridge [Lemma] (DE-EN)",
+      ]);
+      expect(result.skippedDynamic, 1);
+      expect(result.skippedInvalid, 0);
+
+      final raw = (jsonDecode(text) as List).cast<Map<String, dynamic>>();
+      for (var i = 0; i < 3; i++) {
+        expect(result.dictionaries[i].config.css, raw[i]["css"]);
+      }
+      final eudic = result.dictionaries[1].config;
+      expect(eudic.css, contains('[id^="aswift_"]'));
+      expect(eudic.css.split("\n").length, greaterThan(10));
+      expect(result.dictionaries[0].config.adBlock, isFalse);
+      expect(result.dictionaries[1].config.adBlock, isTrue);
+    });
+
+    test("builds the lookup addresses", () {
+      final dicts = parseDictionariezJson(text).dictionaries;
+      expect(
+        dicts[0].config.urlFor("Häuser"),
+        "https://dictionary.reverso.net/german-english/H%C3%A4user",
+      );
+      expect(
+        dicts[1].config.urlFor("ging"),
+        "https://dict.w0w.qzz.io/?w=ging&d=eudic",
+      );
+      expect(
+        dicts[2].config.urlFor(" besser "),
+        "https://dict.w0w.qzz.io/?w=besser&d=cambridge",
+      );
+      expect(
+        dicts[0].config.urlFor("zu Hause"),
+        "https://dictionary.reverso.net/german-english/zu%20Hause",
+      );
+    });
+
+    test("imports one config pasted from a single post", () {
+      final raw = (jsonDecode(text) as List).first;
+      final result = parseDictionariezJson(jsonEncode(raw));
+      expect(result.dictionaries.single.name, "Reverso (DE-EN)");
+    });
+
+    test("survives export and import again", () {
+      final first = parseDictionariezJson(text).dictionaries;
+      final again = parseDictionariezJson(exportDictionariezJson(first))
+          .dictionaries;
+      expect(again.map((d) => d.name), first.map((d) => d.name));
+      for (var i = 0; i < first.length; i++) {
+        expect(again[i].config, first[i].config);
+      }
+    });
   });
 }
