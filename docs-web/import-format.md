@@ -15,18 +15,24 @@
 | Dictionariez 字段 | 网页词典字段 | 说明 |
 | --- | --- | --- |
 | `dictName` | 名称 | 必须有 |
-| `windowUrl` | `url` | 必须是 http(s) 且含 `<word>` |
+| `windowUrl` | `url` | 必须是 http(s)；普通网页词典必须含 `<word>`，AI 词典不需要 |
 | `css` | `css` | 原样保留，包括换行和引号 |
 | `fixSpaceInWords` | `space` | |
 | `noAdBlocker: true` | `adBlock: false` | |
 | `noAutoDarkMode: true` | `autoDarkMode: false` | |
+| `inputSelector` | `chat.input` | 有它（或有提示词）就是 AI 对话页词典 |
+| `submitButtonSelector` | `chat.submit` | 可选 |
+| `prompt`（旧名 `chatgptPrompt`） | `chat.prompt` | |
+| `promptWithContext` | `chat.promptWithContext` | 保存下来，导出时原样写回；现在还不用 |
+| `translationPrompt` | `chat.translationPrompt` | 查句子时用 |
+| `isRichEditor: true` | `chat.richEditor: true` | |
+| `autoSend: true` | `chat.autoSend: true` | 我们自己加的字段，Dictionariez 会忽略 |
 
 ## 会被跳过的条目
 
-- **AI 对话类（动态）词典**：有 `inputSelector`、`prompt` 或 `chatgptPrompt` 的条目。导入结果里会说跳过了几个。M2 支持。
-- **无效条目**：没有名称，或网址不是 http(s)，或网址里没有 `<word>`。同样计数提示。
+- **无效条目**：没有名称；网址不是 http(s)；普通网页词典网址里没有 `<word>`；AI 词典没有输入框选择器。导入结果里会说跳过了几个。
 
-其余字段（如 `promptWithContext`、`translationPrompt`、`submitButtonSelector`）在 M1 里忽略。
+AI 词典（有 `inputSelector`、`prompt` 或 `chatgptPrompt` 的条目）从 M2 起正常导入，导入结果里会说其中有几个 AI 词典。
 
 ## 导出
 

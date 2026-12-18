@@ -6,7 +6,10 @@
 | --- | --- | --- |
 | [web-dictionaries.md](web-dictionaries.md) | 功能说明：添加、导入、查词、标签页预加载 | M1 已完成 |
 | [config-fields.md](config-fields.md) | 每个配置字段的含义、默认值、存在哪里 | M1 已完成 |
-| [import-format.md](import-format.md) | Dictionariez JSON 导入导出格式、字段对照 | M1 已完成 |
+| [import-format.md](import-format.md) | Dictionariez JSON 导入导出格式、字段对照 | M2 已更新 |
+| [ai-dictionaries.md](ai-dictionaries.md) | AI 对话页词典：填提示词、按发送才发 | M2 已完成 |
+| [ad-blocking.md](ad-blocking.md) | 请求级去广告：名单、各平台怎么拦 | M2 已完成 |
+| [progress.md](progress.md) | 做到哪了、下一步做什么（换会话时从这里接着做） | 随时更新 |
 | [testing.md](testing.md) | 自动测试覆盖了什么、手工测试用例、只能真机做的检查 | M1 已完成 |
 | [sync.md](sync.md) | 配置同步的计划 | M4 计划中 |
 | [anki.md](anki.md) | 和 Anki 联动的计划 | M6 计划中 |
@@ -15,7 +18,7 @@
 
 - **M1 静态网页词典**：网址模板 + 注入 CSS + 去广告，标签页可同时加载全部词典。
 - **M2 动态网页词典**（AI 对话页）：把提示词填进输入框，只在用户按下按钮后发送一次。
-- **M3 API 词典**：多个接口词典并发查询。
+- **M3 API 词典和预设**：API 词典（复用 Ciyue 的 AI 设置）、同一网站多套提示词、按单词/句子和语言自动切换的预设、每台设备的并发上限。
 - **M4 配置同步**：词典配置随备份、云同步走；API 密钥不同步。
 - **M5** 德语词形还原、iOS。
 - **M6** Anki 联动。

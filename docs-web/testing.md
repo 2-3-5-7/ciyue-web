@@ -6,8 +6,10 @@
 
 - 网址生成：URL 编码、德语变音、词组空格替换、多处 `<word>`、首尾空格。
 - 网址校验：非 http(s)、缺 `<word>`。
-- Dictionariez JSON 解析：列表、单个对象、`dicts`/`allDicts` 包装；跳过 AI 词典和无效条目并计数；不是 JSON 时报错；导出再导入一致。
-- **pnl.dev 真实配置样本**（`test/fixtures/web_dictionaries/pnl_trove_sample.json`）：Reverso (DE-EN)、Eudic German [Lemma]、Cambridge [Lemma] 三个静态词典原样导入，CSS 一字不差（包括多行、引号、`:has()` 和 `@media`）；DeepSeek 形状的 AI 词典被跳过；`Häuser`、`ging`、`zu Hause` 的网址正确；单帖粘贴可导入；导出再导入一致。
+- Dictionariez JSON 解析：列表、单个对象、`dicts`/`allDicts` 包装；AI 词典计数、无效条目跳过并计数；不是 JSON 时报错；导出再导入一致。
+- AI 词典（M2）：元宝形状的配置（富文本、发送按钮、三种提示词）每个字段都导入；旧字段 `chatgptPrompt`；没有输入框的条目被跳过；自动发送导出再导入一致；单词用 `prompt`、句子用 `translationPrompt`；句子判断；AI 页网址不需要 `<word>`、但要输入框。
+- 去广告名单：广告网络和子域名命中；词典网站、`notdoubleclick.net`、参数里带广告域名、`data:` 网址都不命中。
+- **pnl.dev 真实配置样本**（`test/fixtures/web_dictionaries/pnl_trove_sample.json`）：Reverso (DE-EN)、Eudic German [Lemma]、Cambridge [Lemma] 三个静态词典原样导入，CSS 一字不差（包括多行、引号、`:has()` 和 `@media`）；DeepSeek 形状的 AI 词典被导入并计数；`Häuser`、`ging`、`zu Hause` 的网址正确；单帖粘贴可导入；导出再导入一致。
 - 配置存储：读写删、损坏 JSON 当空。
 - 服务和词典对象（内存数据库）：创建、修改、删除（连同词典组）、列出；查词总是返回一条带网址的结果；工厂方法能认出网页词典；不会被当成“文件丢失”。
 - SharedPreferences 白名单里有两个新键。
@@ -17,10 +19,15 @@
 - 表单：空名称、缺 `<word>` 的错误提示；保存后创建并启用。（编辑已有词典靠手工用例 T5。）
 - 导入对话框：粘贴后导入，提示数量；非 JSON 时提示错误。
 
+`test/js/web_dictionary_chat_test.mjs`（Node + jsdom，CI 工作流 “Web dictionary page scripts”）
+
+填提示词的页面脚本直接从 Dart 源文件里抽出来跑，13 个用例：普通 textarea；React 式受控输入框（检查走的是原生 setter）；富文本编辑器（每行一个 `<p>`，HTML 转义）；输入框晚出现；网站清空输入后重填；找不到输入框；错误的选择器；填写绝不会发送；发送时等按钮可用再点、只点一次；`aria-disabled`；没有按钮时按回车；发送前内容丢了会补填；脚本重复注入不出错。
+
 ## 云端浏览器检查（2026-12-18）
 
 - 德语词形还原跳转服务正常：`Häuser` 跳到 Cambridge 的 `Haus`，`ging` 跳到 Eudic 的 `gehen`。
 - 目标词典网站拦截了云端的无头浏览器（“Your request was blocked.”），所以 CSS 的实际效果只能在真机上看。
+- chatgpt.com 和 gemini.google.com 在云端浏览器里打不开，AI 页面的真实填写只能在真机上测。
 
 ## 只能在真机上做的检查
 
@@ -35,6 +42,11 @@
 7. **登录**：需要登录的词典（比如有会员的站）在 WebView 里登录一次，重启应用后仍保持登录。
 8. **Windows**：WebView2 正常启动，和本地词典的 WebView 共用同一个数据目录，不报错。
 9. **导入导出**：从 pnl.dev 复制一个帖子的 JSON 导入；全部导出后清空再导入，列表一致。
+10. **AI 词典填写**：导入你在 pnl.dev 发的元宝或 DeepSeek 配置，登录后查 `Haus`，状态栏显示“提示词已填好”，输入框里是提示词，**没有自动发出去**。
+11. **AI 词典发送**：按“发送”，只发一次，按钮变灰；再按“重新开始”，重新填好、可以再发。
+12. **查句子**：查一句以句号结尾的句子，填进去的是“查句子时的提示词”。
+13. **自动发送**：在一个 AI 词典上打开自动发送，查词后自己发出且只发一次。
+14. **请求级去广告（Windows 重点）**：开着“屏蔽广告”打开一个有广告的词典页面，广告位空着，页面正常；关掉对比。
 
 ## 手工测试用例（界面）
 
@@ -46,6 +58,8 @@
 | T4 | 添加合法词典 | 出现在列表并已勾选；查词有它的标签 |
 | T5 | 编辑网址后查词 | 用新网址 |
 | T6 | 删除 | 列表和词典组里都没有了 |
-| T7 | 导入含 2 个静态 + 1 个 AI 的列表 | 导入 2 个，提示跳过 1 个 AI 词典 |
+| T7 | 导入含 2 个静态 + 1 个 AI 的列表 | 导入 3 个，提示其中 1 个是 AI 词典 |
+| T10 | 添加 AI 对话页：不填输入框选择器 | 提示要填输入框的 CSS 选择器 |
+| T11 | 添加 AI 对话页：网址不带 `<word>` | 可以保存 |
 | T8 | 导入一段普通文字 | 提示不是 Dictionariez JSON |
 | T9 | 停用网页词典后查一个不存在的词 | 本地词典的相似词建议恢复出现 |
