@@ -36,12 +36,19 @@ void main() {
         expect(dict.config.problem, isNull, reason: dict.name);
       }
       final pons = pnlDefaultDictionaries().firstWhere(
-        (d) => d.name == "PONS [Lemma] (DE-EN)",
+        (d) => d.name == "PONS (DE-EN)",
       );
       expect(
         pons.config.urlFor("Häuser").toString(),
-        "https://dict.w0w.qzz.io/?w=H%C3%A4user&d=pons",
+        "https://en.pons.com/translate/german-english/H%C3%A4user",
       );
+    });
+
+    test("no entry goes through the lemma redirect service", () {
+      for (final dict in pnlDefaultDictionaries()) {
+        expect(dict.name, isNot(contains("[Lemma]")));
+        expect(dict.config.urlTemplate, isNot(contains("w0w.qzz.io")));
+      }
     });
 
     test("every preset names built-in dictionaries only", () {

@@ -59,7 +59,7 @@
 
 网页词典菜单 →“添加内置词典”，一次加上 Zack 在 pnl.dev（Dictionariez Trove，用户 2-3-5-7）发过的 21 本词典和 3 个预设。已有同名词典、同名词典组的会跳过，可以重复点。代码在 `lib/repositories/web_dictionary_defaults.dart`，2026-12-18 从帖子原文取的。
 
-- **德语词形还原版（9 本）**：PONS、Cambridge、Langenscheidt、Collins、德语助手、DWDS、Duden、Verbformen（释义）、Verbformen（变位表），都走 dict.w0w.qzz.io 跳转服务。
+- **德语原版（9 本）**：PONS、Cambridge、Langenscheidt、Collins（德英），德语助手，DWDS、Duden，Verbformen（释义、变位表）。都用词典自己的网址，不走词形还原跳转服务。
 - **Reverso**：德英、英德各一本。
 - **英德（4 本）**：Cambridge、Langenscheidt、Collins、PONS。
 - **AI 页面（6 个）**：DeepSeek、元宝、ChatGPT、Claude、Grok、Gemini。只把提示词填进去，按发送才发；查词、查句两套提示词按单词/句子自动选。
@@ -68,10 +68,12 @@
 
 | 预设 | 规则 | 词典 |
 | --- | --- | --- |
-| 德语查词 | 自动、单词、德语 | 9 本还原版 + Reverso 德英 + DeepSeek |
+| 德语查词 | 自动、单词、德语 | 9 本德语原版 + Reverso 德英 + DeepSeek |
 | 德语查句 | 自动、句子、德语 | 6 个 AI 页面 |
 | 英德查词 | 手动 | 4 本英德 + Reverso 英德 |
 
 添加后会切到“德语查词”；如果没选过学习语言，会设成德语。自动切换的总开关不会替你打开。
 
-没收的帖子：词形还原版已经覆盖的原版（PONS、Cambridge、Langenscheidt、Collins 德英，DWDS、Duden、德语助手、Verbformen 两本），避免同一本词典出现两次；Puffins 专用的 Gemini 登录助手。
+没收的帖子：9 个 [Lemma] 词形还原版（Zack 2026-12-19 定：内置只放原版网址，词形还原以后做成全局功能，测试时可以手动加还原版）；Puffins 专用的 Gemini 登录助手。
+
+Collins（德英）的网址是按英德版和其他几本的规律写的（german-english），没有单独打开那篇帖子核对；其余都对过帖子原文。
