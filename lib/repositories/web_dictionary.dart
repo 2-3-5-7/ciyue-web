@@ -31,6 +31,138 @@ int? webDictionaryIdFromPath(String path) {
 
 String webDictionaryPath(int id) => "$_webPathPrefix$id";
 
+/// Placeholders a chat prompt may use, as in Dictionariez. Ciyue has no
+/// sentence context or source language for a lookup, so those two become
+/// empty.
+const webDictionaryLanguagePlaceholder = "<language>";
+const webDictionarySentencePlaceholder = "<sentence>";
+
+/// How a web dictionary that is a chat page (an AI site) gets the word:
+/// the prompt is typed into the page's input box, and sent when the user
+/// presses Send, or by itself when [autoSend] is on.
+class WebDictionaryChat {
+  /// CSS selector of the input box.
+  final String inputSelector;
+
+  /// CSS selector of the send button. Empty presses Enter in the box.
+  final String submitSelector;
+
+  /// Prompt for a word. Empty types the word itself.
+  final String prompt;
+
+  /// Prompt for a word in a sentence. Kept for export; Ciyue lookups carry
+  /// no sentence yet.
+  final String promptWithContext;
+
+  /// Prompt for a phrase or sentence. Empty uses [prompt].
+  final String translationPrompt;
+
+  /// The input box is a rich editor (contenteditable) rather than a
+  /// textarea. Detected on the page as well, so this is only a hint.
+  final bool richEditor;
+
+  /// Send without waiting for a press. One send per lookup.
+  final bool autoSend;
+
+  const WebDictionaryChat({
+    required this.inputSelector,
+    this.submitSelector = "",
+    this.prompt = "",
+    this.promptWithContext = "",
+    this.translationPrompt = "",
+    this.richEditor = false,
+    this.autoSend = false,
+  });
+
+  factory WebDictionaryChat.fromJson(Map<String, dynamic> json) {
+    return WebDictionaryChat(
+      inputSelector: json["input"] as String? ?? "",
+      submitSelector: json["submit"] as String? ?? "",
+      prompt: json["prompt"] as String? ?? "",
+      promptWithContext: json["promptWithContext"] as String? ?? "",
+      translationPrompt: json["translationPrompt"] as String? ?? "",
+      richEditor: json["richEditor"] as bool? ?? false,
+      autoSend: json["autoSend"] as bool? ?? false,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    "input": inputSelector,
+    "submit": submitSelector,
+    "prompt": prompt,
+    "promptWithContext": promptWithContext,
+    "translationPrompt": translationPrompt,
+    "richEditor": richEditor,
+    "autoSend": autoSend,
+  };
+
+  WebDictionaryChat copyWith({
+    String? inputSelector,
+    String? submitSelector,
+    String? prompt,
+    String? promptWithContext,
+    String? translationPrompt,
+    bool? richEditor,
+    bool? autoSend,
+  }) {
+    return WebDictionaryChat(
+      inputSelector: inputSelector ?? this.inputSelector,
+      submitSelector: submitSelector ?? this.submitSelector,
+      prompt: prompt ?? this.prompt,
+      promptWithContext: promptWithContext ?? this.promptWithContext,
+      translationPrompt: translationPrompt ?? this.translationPrompt,
+      richEditor: richEditor ?? this.richEditor,
+      autoSend: autoSend ?? this.autoSend,
+    );
+  }
+
+  /// The text to type for [word]. A phrase of several words, or anything
+  /// ending like a sentence, uses [translationPrompt] when there is one.
+  String promptFor(String word) {
+    final text = word.trim().replaceAll(RegExp(r"\s+"), " ");
+    final template =
+        isWebDictionarySentence(text) && translationPrompt.trim().isNotEmpty
+        ? translationPrompt
+        : prompt;
+    if (template.trim().isEmpty) return text;
+    return template
+        .replaceAll(webDictionaryWordPlaceholder, text)
+        .replaceAll(webDictionaryLanguagePlaceholder, "")
+        .replaceAll(webDictionarySentencePlaceholder, "");
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is WebDictionaryChat &&
+      other.inputSelector == inputSelector &&
+      other.submitSelector == submitSelector &&
+      other.prompt == prompt &&
+      other.promptWithContext == promptWithContext &&
+      other.translationPrompt == translationPrompt &&
+      other.richEditor == richEditor &&
+      other.autoSend == autoSend;
+
+  @override
+  int get hashCode => Object.hash(
+    inputSelector,
+    submitSelector,
+    prompt,
+    promptWithContext,
+    translationPrompt,
+    richEditor,
+    autoSend,
+  );
+}
+
+/// Whether [text] reads as a sentence or phrase rather than one word:
+/// four or more words, or sentence punctuation at the end.
+bool isWebDictionarySentence(String text) {
+  final trimmed = text.trim();
+  if (trimmed.isEmpty) return false;
+  if (RegExp(r"[.!?。！？]$").hasMatch(trimmed)) return true;
+  return trimmed.split(RegExp(r"\s+")).length >= 4;
+}
+
 /// The settings of one web dictionary. Its name is the `DictionaryList`
 /// title, so renaming works like any other dictionary.
 class WebDictionaryConfig {
@@ -52,13 +184,20 @@ class WebDictionaryConfig {
   /// while the app is dark.
   final bool autoDarkMode;
 
+  /// Set when the page is a chat (an AI site) that gets the word typed
+  /// into it. Its URL then needs no [webDictionaryWordPlaceholder].
+  final WebDictionaryChat? chat;
+
   const WebDictionaryConfig({
     required this.urlTemplate,
     this.css = "",
     this.spaceReplacement = "",
     this.adBlock = true,
     this.autoDarkMode = true,
+    this.chat,
   });
+
+  bool get isChat => chat != null;
 
   factory WebDictionaryConfig.fromJson(Map<String, dynamic> json) {
     return WebDictionaryConfig(
@@ -67,6 +206,11 @@ class WebDictionaryConfig {
       spaceReplacement: json["space"] as String? ?? "",
       adBlock: json["adBlock"] as bool? ?? true,
       autoDarkMode: json["autoDarkMode"] as bool? ?? true,
+      chat: json["chat"] is Map
+          ? WebDictionaryChat.fromJson(
+              (json["chat"] as Map).cast<String, dynamic>(),
+            )
+          : null,
     );
   }
 
@@ -76,6 +220,7 @@ class WebDictionaryConfig {
     "space": spaceReplacement,
     "adBlock": adBlock,
     "autoDarkMode": autoDarkMode,
+    if (chat != null) "chat": chat!.toJson(),
   };
 
   WebDictionaryConfig copyWith({
@@ -84,6 +229,7 @@ class WebDictionaryConfig {
     String? spaceReplacement,
     bool? adBlock,
     bool? autoDarkMode,
+    WebDictionaryChat? Function()? chat,
   }) {
     return WebDictionaryConfig(
       urlTemplate: urlTemplate ?? this.urlTemplate,
@@ -91,6 +237,7 @@ class WebDictionaryConfig {
       spaceReplacement: spaceReplacement ?? this.spaceReplacement,
       adBlock: adBlock ?? this.adBlock,
       autoDarkMode: autoDarkMode ?? this.autoDarkMode,
+      chat: chat != null ? chat() : this.chat,
     );
   }
 
@@ -119,17 +266,44 @@ class WebDictionaryConfig {
       other.css == css &&
       other.spaceReplacement == spaceReplacement &&
       other.adBlock == adBlock &&
-      other.autoDarkMode == autoDarkMode;
+      other.autoDarkMode == autoDarkMode &&
+      other.chat == chat;
 
   @override
-  int get hashCode =>
-      Object.hash(urlTemplate, css, spaceReplacement, adBlock, autoDarkMode);
+  int get hashCode => Object.hash(
+    urlTemplate,
+    css,
+    spaceReplacement,
+    adBlock,
+    autoDarkMode,
+    chat,
+  );
+
+  /// Why this config cannot be saved, or null when it can.
+  WebDictionaryUrlProblem? get problem {
+    final chat = this.chat;
+    if (chat == null) return validateWebDictionaryUrl(urlTemplate);
+    final urlProblem = validateWebDictionaryUrl(
+      urlTemplate,
+      needsPlaceholder: false,
+    );
+    if (urlProblem != null) return urlProblem;
+    if (chat.inputSelector.trim().isEmpty) {
+      return WebDictionaryUrlProblem.noInputSelector;
+    }
+    return null;
+  }
 }
 
 /// Why a URL template cannot be used, or null when it can.
-enum WebDictionaryUrlProblem { notHttp, noPlaceholder }
+enum WebDictionaryUrlProblem { notHttp, noPlaceholder, noInputSelector }
 
-WebDictionaryUrlProblem? validateWebDictionaryUrl(String template) {
+/// Checks a URL template. A chat page passes [needsPlaceholder] false,
+/// since the word is typed into the page instead.
+WebDictionaryUrlProblem? validateWebDictionaryUrl(
+  String template, {
+  bool needsPlaceholder = true,
+}) {
   final trimmed = template.trim();
   final uri = Uri.tryParse(
     trimmed.replaceAll(webDictionaryWordPlaceholder, "word"),
@@ -139,7 +313,7 @@ WebDictionaryUrlProblem? validateWebDictionaryUrl(String template) {
       uri.host.isEmpty) {
     return WebDictionaryUrlProblem.notHttp;
   }
-  if (!trimmed.contains(webDictionaryWordPlaceholder)) {
+  if (needsPlaceholder && !trimmed.contains(webDictionaryWordPlaceholder)) {
     return WebDictionaryUrlProblem.noPlaceholder;
   }
   return null;
@@ -151,15 +325,15 @@ typedef ImportedWebDictionary = ({String name, WebDictionaryConfig config});
 class WebDictionaryImportResult {
   final List<ImportedWebDictionary> dictionaries;
 
-  /// Dictionaries that fill a chat box (AI pages). Not supported yet.
-  final int skippedDynamic;
+  /// Chat dictionaries read; they are in [dictionaries] too.
+  final int chatCount;
 
   /// Entries with no name or no usable URL.
   final int skippedInvalid;
 
   const WebDictionaryImportResult({
     required this.dictionaries,
-    this.skippedDynamic = 0,
+    this.chatCount = 0,
     this.skippedInvalid = 0,
   });
 }
@@ -167,7 +341,10 @@ class WebDictionaryImportResult {
 /// Reads dictionaries in the Dictionariez format: one object or a list of
 /// objects with `dictName`, `windowUrl`, `css`, `fixSpaceInWords`,
 /// `noAdBlocker` and `noAutoDarkMode`. An object holding such a list under
-/// `dicts` or `allDicts` works too.
+/// `dicts` or `allDicts` works too. Entries with `inputSelector` or a
+/// prompt are chat dictionaries, read with `submitButtonSelector`,
+/// `prompt` (or the older `chatgptPrompt`), `promptWithContext`,
+/// `translationPrompt` and `isRichEditor`.
 ///
 /// Throws [FormatException] when [text] is not JSON of that shape.
 WebDictionaryImportResult parseDictionariezJson(String text) {
@@ -183,7 +360,7 @@ WebDictionaryImportResult parseDictionariezJson(String text) {
   }
 
   final dictionaries = <ImportedWebDictionary>[];
-  var skippedDynamic = 0;
+  var chatCount = 0;
   var skippedInvalid = 0;
   for (final item in items) {
     if (item is! Map) {
@@ -191,34 +368,44 @@ WebDictionaryImportResult parseDictionariezJson(String text) {
       continue;
     }
     final map = item.cast<String, dynamic>();
-    final isDynamic =
-        map["inputSelector"] != null ||
+    String text(String key) => (map[key] as Object?)?.toString() ?? "";
+    final name = text("dictName").trim();
+    final url = text("windowUrl").trim();
+    final inputSelector = text("inputSelector").trim();
+    final isChat =
+        inputSelector.isNotEmpty ||
         map["prompt"] != null ||
         map["chatgptPrompt"] != null;
-    if (isDynamic) {
-      skippedDynamic++;
-      continue;
-    }
-    final name = (map["dictName"] as Object?)?.toString().trim() ?? "";
-    final url = (map["windowUrl"] as Object?)?.toString().trim() ?? "";
-    if (name.isEmpty || validateWebDictionaryUrl(url) != null) {
+    final config = WebDictionaryConfig(
+      urlTemplate: url,
+      css: text("css"),
+      spaceReplacement: text("fixSpaceInWords"),
+      adBlock: map["noAdBlocker"] != true,
+      autoDarkMode: map["noAutoDarkMode"] != true,
+      chat: isChat
+          ? WebDictionaryChat(
+              inputSelector: inputSelector,
+              submitSelector: text("submitButtonSelector").trim(),
+              prompt: text("prompt").isNotEmpty
+                  ? text("prompt")
+                  : text("chatgptPrompt"),
+              promptWithContext: text("promptWithContext"),
+              translationPrompt: text("translationPrompt"),
+              richEditor: map["isRichEditor"] == true,
+              autoSend: map["autoSend"] == true,
+            )
+          : null,
+    );
+    if (name.isEmpty || config.problem != null) {
       skippedInvalid++;
       continue;
     }
-    dictionaries.add((
-      name: name,
-      config: WebDictionaryConfig(
-        urlTemplate: url,
-        css: (map["css"] as Object?)?.toString() ?? "",
-        spaceReplacement: (map["fixSpaceInWords"] as Object?)?.toString() ?? "",
-        adBlock: map["noAdBlocker"] != true,
-        autoDarkMode: map["noAutoDarkMode"] != true,
-      ),
-    ));
+    if (isChat) chatCount++;
+    dictionaries.add((name: name, config: config));
   }
   return WebDictionaryImportResult(
     dictionaries: dictionaries,
-    skippedDynamic: skippedDynamic,
+    chatCount: chatCount,
     skippedInvalid: skippedInvalid,
   );
 }
@@ -236,8 +423,25 @@ String exportDictionariezJson(List<ImportedWebDictionary> dictionaries) {
           "fixSpaceInWords": dict.config.spaceReplacement,
         if (!dict.config.adBlock) "noAdBlocker": true,
         if (!dict.config.autoDarkMode) "noAutoDarkMode": true,
+        ...?_chatExport(dict.config.chat),
       },
   ]);
+}
+
+Map<String, Object>? _chatExport(WebDictionaryChat? chat) {
+  if (chat == null) return null;
+  return {
+    "inputSelector": chat.inputSelector,
+    if (chat.submitSelector.isNotEmpty)
+      "submitButtonSelector": chat.submitSelector,
+    if (chat.prompt.isNotEmpty) "prompt": chat.prompt,
+    if (chat.promptWithContext.isNotEmpty)
+      "promptWithContext": chat.promptWithContext,
+    if (chat.translationPrompt.isNotEmpty)
+      "translationPrompt": chat.translationPrompt,
+    if (chat.richEditor) "isRichEditor": true,
+    if (chat.autoSend) "autoSend": true,
+  };
 }
 
 /// Preference keys. Both are on the app's preferences allow list.
@@ -327,7 +531,7 @@ class WebDictionaryService {
     if (title.isEmpty) {
       throw ArgumentError("Dictionary name must not be empty");
     }
-    final problem = validateWebDictionaryUrl(config.urlTemplate);
+    final problem = config.problem;
     if (problem != null) {
       throw ArgumentError("Invalid URL template: ${problem.name}");
     }
@@ -352,7 +556,7 @@ class WebDictionaryService {
     if (title.isEmpty) {
       throw ArgumentError("Dictionary name must not be empty");
     }
-    final problem = validateWebDictionaryUrl(config.urlTemplate);
+    final problem = config.problem;
     if (problem != null) {
       throw ArgumentError("Invalid URL template: ${problem.name}");
     }

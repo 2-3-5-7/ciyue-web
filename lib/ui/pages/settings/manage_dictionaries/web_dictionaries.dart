@@ -135,10 +135,18 @@ class _WebDictionaryFormDialogState
   late final TextEditingController _url;
   late final TextEditingController _css;
   late final TextEditingController _space;
+  late final TextEditingController _input;
+  late final TextEditingController _submit;
+  late final TextEditingController _prompt;
+  late final TextEditingController _translationPrompt;
   late bool _adBlock;
   late bool _autoDark;
+  late bool _isChat;
+  late bool _richEditor;
+  late bool _autoSend;
   String? _nameError;
   String? _urlError;
+  String? _inputError;
   bool _saving = false;
 
   @override
@@ -152,6 +160,16 @@ class _WebDictionaryFormDialogState
     _space = TextEditingController(text: config?.spaceReplacement ?? "");
     _adBlock = config?.adBlock ?? true;
     _autoDark = config?.autoDarkMode ?? true;
+    final chat = config?.chat;
+    _isChat = chat != null;
+    _input = TextEditingController(text: chat?.inputSelector ?? "");
+    _submit = TextEditingController(text: chat?.submitSelector ?? "");
+    _prompt = TextEditingController(text: chat?.prompt ?? "");
+    _translationPrompt = TextEditingController(
+      text: chat?.translationPrompt ?? "",
+    );
+    _richEditor = chat?.richEditor ?? false;
+    _autoSend = chat?.autoSend ?? false;
   }
 
   @override
@@ -160,31 +178,56 @@ class _WebDictionaryFormDialogState
     _url.dispose();
     _css.dispose();
     _space.dispose();
+    _input.dispose();
+    _submit.dispose();
+    _prompt.dispose();
+    _translationPrompt.dispose();
     super.dispose();
   }
 
   Future<void> _save() async {
     final l10n = AppLocalizations.of(context)!;
     final name = _name.text.trim();
-    final problem = validateWebDictionaryUrl(_url.text);
-    setState(() {
-      _nameError = name.isEmpty ? l10n.webDictNameEmpty : null;
-      _urlError = switch (problem) {
-        WebDictionaryUrlProblem.notHttp => l10n.webDictUrlInvalid,
-        WebDictionaryUrlProblem.noPlaceholder => l10n.webDictUrlNoPlaceholder,
-        null => null,
-      };
-    });
-    if (_nameError != null || _urlError != null || _saving) return;
-
-    setState(() => _saving = true);
+    final existingChat = widget.existing?.config.chat;
     final config = WebDictionaryConfig(
       urlTemplate: _url.text.trim(),
       css: _css.text,
       spaceReplacement: _space.text.trim(),
       adBlock: _adBlock,
       autoDarkMode: _autoDark,
+      chat: _isChat
+          ? WebDictionaryChat(
+              inputSelector: _input.text.trim(),
+              submitSelector: _submit.text.trim(),
+              prompt: _prompt.text,
+              // Not editable here, but kept for export.
+              promptWithContext: existingChat?.promptWithContext ?? "",
+              translationPrompt: _translationPrompt.text,
+              richEditor: _richEditor,
+              autoSend: _autoSend,
+            )
+          : null,
     );
+    final problem = config.problem;
+    setState(() {
+      _nameError = name.isEmpty ? l10n.webDictNameEmpty : null;
+      _urlError = switch (problem) {
+        WebDictionaryUrlProblem.notHttp => l10n.webDictUrlInvalid,
+        WebDictionaryUrlProblem.noPlaceholder => l10n.webDictUrlNoPlaceholder,
+        _ => null,
+      };
+      _inputError = problem == WebDictionaryUrlProblem.noInputSelector
+          ? l10n.webDictInputSelectorEmpty
+          : null;
+    });
+    if (_nameError != null ||
+        _urlError != null ||
+        _inputError != null ||
+        _saving) {
+      return;
+    }
+
+    setState(() => _saving = true);
     final service = ref.read(webDictionaryServiceProvider);
     try {
       final existing = widget.existing;
@@ -220,6 +263,77 @@ class _WebDictionaryFormDialogState
     Navigator.of(context).pop();
   }
 
+  List<Widget> _chatFields(AppLocalizations l10n) {
+    const code = TextStyle(fontFamily: "monospace", fontSize: 13);
+    return [
+      const SizedBox(height: 12),
+      TextField(
+        key: const ValueKey("webDictInput"),
+        controller: _input,
+        autocorrect: false,
+        style: code,
+        decoration: InputDecoration(
+          labelText: l10n.webDictInputSelector,
+          helperText: l10n.webDictInputSelectorHint,
+          helperMaxLines: 2,
+          errorText: _inputError,
+        ),
+      ),
+      const SizedBox(height: 12),
+      TextField(
+        key: const ValueKey("webDictSubmit"),
+        controller: _submit,
+        autocorrect: false,
+        style: code,
+        decoration: InputDecoration(
+          labelText: l10n.webDictSubmitSelector,
+          helperText: l10n.webDictSubmitSelectorHint,
+          helperMaxLines: 2,
+        ),
+      ),
+      const SizedBox(height: 12),
+      TextField(
+        key: const ValueKey("webDictPrompt"),
+        controller: _prompt,
+        minLines: 2,
+        maxLines: 6,
+        decoration: InputDecoration(
+          labelText: l10n.webDictPrompt,
+          helperText: l10n.webDictPromptHint,
+          helperMaxLines: 3,
+          alignLabelWithHint: true,
+        ),
+      ),
+      const SizedBox(height: 12),
+      TextField(
+        key: const ValueKey("webDictTranslationPrompt"),
+        controller: _translationPrompt,
+        minLines: 2,
+        maxLines: 6,
+        decoration: InputDecoration(
+          labelText: l10n.webDictTranslationPrompt,
+          helperText: l10n.webDictTranslationPromptHint,
+          helperMaxLines: 3,
+          alignLabelWithHint: true,
+        ),
+      ),
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        title: Text(l10n.webDictRichEditor),
+        value: _richEditor,
+        onChanged: (value) => setState(() => _richEditor = value),
+      ),
+      SwitchListTile(
+        key: const ValueKey("webDictAutoSend"),
+        contentPadding: EdgeInsets.zero,
+        title: Text(l10n.webDictAutoSend),
+        subtitle: Text(l10n.webDictAutoSendDescription),
+        value: _autoSend,
+        onChanged: (value) => setState(() => _autoSend = value),
+      ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
@@ -241,6 +355,25 @@ class _WebDictionaryFormDialogState
                 ),
               ),
               const SizedBox(height: 12),
+              SegmentedButton<bool>(
+                key: const ValueKey("webDictKind"),
+                segments: [
+                  ButtonSegment(
+                    value: false,
+                    label: Text(l10n.webDictKindStatic),
+                    icon: const Icon(Icons.public),
+                  ),
+                  ButtonSegment(
+                    value: true,
+                    label: Text(l10n.webDictKindChat),
+                    icon: const Icon(Icons.forum_outlined),
+                  ),
+                ],
+                selected: {_isChat},
+                onSelectionChanged: (value) =>
+                    setState(() => _isChat = value.first),
+              ),
+              const SizedBox(height: 12),
               TextField(
                 key: const ValueKey("webDictUrl"),
                 controller: _url,
@@ -248,22 +381,27 @@ class _WebDictionaryFormDialogState
                 autocorrect: false,
                 decoration: InputDecoration(
                   labelText: l10n.webDictUrl,
-                  helperText: l10n.webDictUrlHint,
+                  helperText: _isChat
+                      ? l10n.webDictUrlChatHint
+                      : l10n.webDictUrlHint,
                   helperMaxLines: 3,
                   errorText: _urlError,
                   errorMaxLines: 2,
                 ),
               ),
-              const SizedBox(height: 12),
-              TextField(
-                key: const ValueKey("webDictSpace"),
-                controller: _space,
-                autocorrect: false,
-                decoration: InputDecoration(
-                  labelText: l10n.webDictSpace,
-                  helperText: l10n.webDictSpaceHint,
+              if (_isChat) ..._chatFields(l10n),
+              if (!_isChat) ...[
+                const SizedBox(height: 12),
+                TextField(
+                  key: const ValueKey("webDictSpace"),
+                  controller: _space,
+                  autocorrect: false,
+                  decoration: InputDecoration(
+                    labelText: l10n.webDictSpace,
+                    helperText: l10n.webDictSpaceHint,
+                  ),
                 ),
-              ),
+              ],
               const SizedBox(height: 12),
               TextField(
                 key: const ValueKey("webDictCss"),
@@ -282,6 +420,7 @@ class _WebDictionaryFormDialogState
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text(l10n.webDictAdBlock),
+                subtitle: Text(l10n.webDictAdBlockDescription),
                 value: _adBlock,
                 onChanged: (value) => setState(() => _adBlock = value),
               ),
@@ -362,8 +501,7 @@ class _WebDictionaryImportDialogState
     if (!mounted) return;
     final message = [
       l10n.webDictImported(imported),
-      if (result.skippedDynamic > 0)
-        l10n.webDictSkippedDynamic(result.skippedDynamic),
+      if (result.chatCount > 0) l10n.webDictImportedChat(result.chatCount),
       if (result.skippedInvalid > 0)
         l10n.webDictSkippedInvalid(result.skippedInvalid),
     ].join("\n");

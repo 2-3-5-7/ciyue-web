@@ -8,6 +8,9 @@ import "dart:io";
 import "package:ciyue/core/app_globals.dart";
 import "package:ciyue/core/providers.dart";
 import "package:ciyue/repositories/web_dictionary.dart";
+import "package:ciyue/repositories/web_dictionary_ad_hosts.dart";
+import "package:ciyue/src/generated/i18n/app_localizations.dart";
+import "package:ciyue/ui/core/word_display/web_dictionary_chat_script.dart";
 import "package:ciyue/ui/core/e_ink.dart";
 import "package:ciyue/ui/core/word_display/webview_widgets.dart";
 import "package:flutter/foundation.dart";
@@ -15,31 +18,6 @@ import "package:flutter/gestures.dart";
 import "package:flutter_inappwebview/flutter_inappwebview.dart";
 import "package:flutter_riverpod/flutter_riverpod.dart";
 import "package:material_ui/material_ui.dart";
-
-/// Ad networks whose requests are blocked outright where the WebView
-/// supports content blockers (Android, iOS, macOS).
-const webDictionaryAdHosts = [
-  "doubleclick.net",
-  "googlesyndication.com",
-  "googleadservices.com",
-  "adservice.google.com",
-  "googletagservices.com",
-  "amazon-adsystem.com",
-  "adnxs.com",
-  "taboola.com",
-  "outbrain.com",
-  "criteo.com",
-  "criteo.net",
-  "pubmatic.com",
-  "rubiconproject.com",
-  "openx.net",
-  "media.net",
-  "moatads.com",
-  "adsafeprotected.com",
-  "smartadserver.com",
-  "teads.tv",
-  "yieldmo.com",
-];
 
 /// Elements hidden on every page while ad blocking is on. Only selectors
 /// that name ads explicitly, so ordinary page parts are never caught.
@@ -150,12 +128,37 @@ const _heightScript = """
 })();
 """;
 
+/// What an AI chat page is doing with the current lookup.
+enum WebDictionaryChatStatus {
+  filling,
+  filled,
+  noInput,
+  fillFailed,
+  sending,
+  sent,
+}
+
+/// The response that stands in for a blocked ad request on Windows, where
+/// WebView2 has no content blockers: an empty answer, so nothing from the
+/// ad network is downloaded.
+WebResourceResponse webDictionaryBlockedResponse() => WebResourceResponse(
+  contentType: "text/plain",
+  data: Uint8List(0),
+  statusCode: 204,
+  reasonPhrase: "No Content",
+);
+
 /// Opens a web dictionary's page for [word].
 ///
 /// In the tab layout the page fills the tab and scrolls by itself. In the
 /// expanded layout it is as tall as its content up to most of the screen,
 /// and scrolls inside past that, so one long page cannot push every other
 /// dictionary out of reach.
+///
+/// An AI chat dictionary opens its chat page fresh for every lookup, types
+/// the prompt into the input box and waits for the Send button above the
+/// page, so each press sends exactly one question. With auto send on it
+/// sends once by itself as soon as the prompt is in.
 class WebDictionaryView extends ConsumerStatefulWidget {
   final String word;
   final WebDictionary dictionary;
@@ -180,10 +183,19 @@ class _WebDictionaryViewState extends ConsumerState<WebDictionaryView> {
   String? _loadedUrl;
   Future<WebViewEnvironment>? _environment;
 
+  /// Identifies the current chat lookup, so reports from a page that was
+  /// opened for an earlier word are ignored.
+  int _chatToken = 0;
+  int? _fillStartedFor;
+  int? _sendStartedFor;
+  WebDictionaryChatStatus _chatStatus = WebDictionaryChatStatus.filling;
+
+  bool get _isWindows => !kIsWeb && Platform.isWindows;
+
   @override
   void initState() {
     super.initState();
-    if (!kIsWeb && Platform.isWindows) {
+    if (_isWindows) {
       _environment = sharedWindowsWebViewEnvironment();
     }
   }
@@ -191,12 +203,111 @@ class _WebDictionaryViewState extends ConsumerState<WebDictionaryView> {
   @override
   void didUpdateWidget(WebDictionaryView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final url = widget.dictionary.config.urlFor(widget.word);
+    final config = widget.dictionary.config;
+    final url = config.urlFor(widget.word);
     final controller = _controller;
-    if (controller != null && url != _loadedUrl) {
+    if (controller == null) return;
+    if (config.isChat) {
+      if (widget.word != oldWidget.word ||
+          config.chat != oldWidget.dictionary.config.chat) {
+        _restartChat();
+      }
+      return;
+    }
+    if (url != _loadedUrl) {
       _loadedUrl = url;
       _contentHeight = 0;
       unawaited(controller.loadUrl(urlRequest: URLRequest(url: WebUri(url))));
+    }
+  }
+
+  /// Opens the chat page again, which starts a new conversation on most
+  /// sites, and fills the prompt for the current word once it has loaded.
+  void _restartChat() {
+    final controller = _controller;
+    final url = widget.dictionary.config.urlFor(widget.word);
+    setState(() {
+      _chatToken++;
+      _chatStatus = WebDictionaryChatStatus.filling;
+      _loadedUrl = url;
+    });
+    if (controller != null) {
+      unawaited(controller.loadUrl(urlRequest: URLRequest(url: WebUri(url))));
+    }
+  }
+
+  Map<String, Object> _chatOptions(WebDictionaryChat chat) {
+    return webDictionaryChatOptions(
+      token: _chatToken,
+      text: chat.promptFor(widget.word),
+      inputSelector: chat.inputSelector,
+      submitSelector: chat.submitSelector,
+      richEditor: chat.richEditor,
+    );
+  }
+
+  Future<void> _fill(InAppWebViewController controller) async {
+    final chat = widget.dictionary.config.chat;
+    // Fill once per lookup, but again after a sign-in page led back to
+    // the chat, where the first try found no input box.
+    if (chat == null ||
+        _fillStartedFor == _chatToken &&
+            _chatStatus != WebDictionaryChatStatus.noInput) {
+      return;
+    }
+    if (_chatStatus == WebDictionaryChatStatus.noInput) {
+      setState(() => _chatStatus = WebDictionaryChatStatus.filling);
+    }
+    _fillStartedFor = _chatToken;
+    await controller.evaluateJavascript(
+      source: webDictionaryChatCall("fill", _chatOptions(chat)),
+    );
+  }
+
+  Future<void> _send() async {
+    final chat = widget.dictionary.config.chat;
+    final controller = _controller;
+    // One send per lookup: a second press, or auto send after a press,
+    // does nothing until the next word or Start over.
+    if (chat == null || controller == null || _sendStartedFor == _chatToken) {
+      return;
+    }
+    _sendStartedFor = _chatToken;
+    setState(() => _chatStatus = WebDictionaryChatStatus.sending);
+    await controller.evaluateJavascript(
+      source: webDictionaryChatCall("send", _chatOptions(chat)),
+    );
+  }
+
+  void _onChatReport(List<dynamic> args) {
+    if (args.isEmpty || args[0] is! String || !mounted) return;
+    final Object? message;
+    try {
+      message = jsonDecode(args[0] as String);
+    } on FormatException {
+      return;
+    }
+    if (message is! Map || message["token"] != _chatToken) return;
+    final status = switch (message["event"]) {
+      "filled" => WebDictionaryChatStatus.filled,
+      "noInput" => WebDictionaryChatStatus.noInput,
+      "fillFailed" => WebDictionaryChatStatus.fillFailed,
+      "sent" => WebDictionaryChatStatus.sent,
+      _ => null,
+    };
+    if (status == null) return;
+    // Once a send has started, only its own result counts.
+    if (_sendStartedFor == _chatToken &&
+        status != WebDictionaryChatStatus.sent &&
+        status != WebDictionaryChatStatus.noInput) {
+      return;
+    }
+    setState(() => _chatStatus = status);
+    final chat = widget.dictionary.config.chat;
+    if (status == WebDictionaryChatStatus.filled &&
+        chat != null &&
+        chat.autoSend) {
+      unawaited(_send());
     }
   }
 
@@ -240,6 +351,10 @@ class _WebDictionaryViewState extends ConsumerState<WebDictionaryView> {
     final config = widget.dictionary.config;
     final url = config.urlFor(widget.word);
     _loadedUrl ??= url;
+    // Android, iOS and macOS block ad requests with content blockers.
+    // WebView2 on Windows has none, so there every request is checked
+    // against the same list before it is sent.
+    final interceptAds = config.adBlock && _isWindows;
     return InAppWebView(
       key: ValueKey("web-dict-${widget.dictionary.id}-$isDark"),
       webViewEnvironment: environment,
@@ -251,8 +366,17 @@ class _WebDictionaryViewState extends ConsumerState<WebDictionaryView> {
         javaScriptCanOpenWindowsAutomatically: false,
         mediaPlaybackRequiresUserGesture: true,
         useHybridComposition: true,
-        contentBlockers: config.adBlock ? _adContentBlockers() : null,
+        contentBlockers: config.adBlock && !_isWindows
+            ? _adContentBlockers()
+            : null,
+        useShouldInterceptRequest: interceptAds,
       ),
+      shouldInterceptRequest: interceptAds
+          ? (controller, request) async =>
+                isWebDictionaryAdUrl(request.url.toString())
+                ? webDictionaryBlockedResponse()
+                : null
+          : null,
       gestureRecognizers: {
         if (scrollsInside)
           Factory<VerticalDragGestureRecognizer>(
@@ -266,7 +390,12 @@ class _WebDictionaryViewState extends ConsumerState<WebDictionaryView> {
       },
       onWebViewCreated: (controller) {
         _controller = controller;
-        if (widget.isExpansion) {
+        if (config.isChat) {
+          controller.addJavaScriptHandler(
+            handlerName: "WebDictionaryChat",
+            callback: _onChatReport,
+          );
+        } else if (widget.isExpansion) {
           controller.addJavaScriptHandler(
             handlerName: "WebDictionaryHeight",
             callback: (args) {
@@ -279,24 +408,78 @@ class _WebDictionaryViewState extends ConsumerState<WebDictionaryView> {
         }
       },
       onLoadStop: (controller, url) async {
-        if (widget.isExpansion) {
+        if (widget.dictionary.config.isChat) {
+          await _fill(controller);
+        } else if (widget.isExpansion) {
           await controller.evaluateJavascript(source: _heightScript);
         }
       },
     );
   }
 
+  Widget _chatBar(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final text = switch (_chatStatus) {
+      WebDictionaryChatStatus.filling => l10n.webDictChatFilling,
+      WebDictionaryChatStatus.filled => l10n.webDictChatFilled,
+      WebDictionaryChatStatus.noInput => l10n.webDictChatNoInput,
+      WebDictionaryChatStatus.fillFailed => l10n.webDictChatFillFailed,
+      WebDictionaryChatStatus.sending => l10n.webDictChatSending,
+      WebDictionaryChatStatus.sent => l10n.webDictChatSent,
+    };
+    final canSend =
+        _sendStartedFor != _chatToken &&
+        (_chatStatus == WebDictionaryChatStatus.filled ||
+            _chatStatus == WebDictionaryChatStatus.fillFailed);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 4, 8, 4),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              text,
+              key: const ValueKey("webDictChatStatus"),
+              style: theme.textTheme.bodySmall,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          IconButton(
+            key: const ValueKey("webDictChatRestart"),
+            tooltip: l10n.webDictChatRestart,
+            icon: const Icon(Icons.refresh),
+            onPressed: _restartChat,
+          ),
+          const SizedBox(width: 4),
+          FilledButton.icon(
+            key: const ValueKey("webDictChatSend"),
+            onPressed: canSend ? _send : null,
+            icon: const Icon(Icons.send, size: 18),
+            label: Text(l10n.webDictChatSend),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = _isDark(context);
+    final isChat = widget.dictionary.config.isChat;
     final maxHeight = MediaQuery.of(context).size.height * 0.75;
-    final height = widget.isExpansion
-        ? _contentHeight.clamp(_minExpandedHeight, maxHeight)
-        : null;
+    // A chat page grows as the answer streams in, so in the expanded
+    // layout it gets a fixed height and scrolls inside.
+    final height = !widget.isExpansion
+        ? null
+        : isChat
+        ? maxHeight
+        : _contentHeight.clamp(_minExpandedHeight, maxHeight);
     // The page only takes vertical drags when it has something to scroll
     // that the surrounding list cannot: always in a tab, and in the
     // expanded layout once it is cut off.
-    final scrollsInside = !widget.isExpansion || _contentHeight > maxHeight;
+    final scrollsInside =
+        isChat || !widget.isExpansion || _contentHeight > maxHeight;
 
     Widget webview;
     final environment = _environment;
@@ -322,7 +505,17 @@ class _WebDictionaryViewState extends ConsumerState<WebDictionaryView> {
         scrollsInside: scrollsInside,
       );
     }
-    return height == null ? webview : SizedBox(height: height, child: webview);
+    final sized = height == null
+        ? webview
+        : SizedBox(height: height, child: webview);
+    if (!isChat) return sized;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _chatBar(context),
+        if (height == null) Expanded(child: sized) else sized,
+      ],
+    );
   }
 }
 

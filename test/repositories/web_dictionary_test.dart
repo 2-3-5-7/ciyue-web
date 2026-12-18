@@ -8,9 +8,27 @@ import "package:ciyue/models/dictionary_lookup.dart";
 import "package:ciyue/repositories/dictionary.dart";
 import "package:ciyue/repositories/dictionary_files.dart";
 import "package:ciyue/repositories/web_dictionary.dart";
+import "package:ciyue/repositories/web_dictionary_ad_hosts.dart";
 import "package:drift/drift.dart" show driftRuntimeOptions;
 import "package:drift/native.dart";
 import "package:flutter_test/flutter_test.dart";
+
+/// An AI dictionary in the shape Dictionariez uses for Yuanbao: a rich
+/// text editor, a send button, and separate prompts for words and
+/// sentences.
+const _yuanbaoShape = r"""
+{
+  "dictName": "Yuanbao",
+  "windowUrl": "https://yuanbao.tencent.com",
+  "prompt": "Explain the word <word>",
+  "promptWithContext": "Explain <word> in: <sentence>",
+  "translationPrompt": "Translate into Chinese: <word>",
+  "css": ".side-bar { display: none !important; }",
+  "inputSelector": ".ql-editor",
+  "isRichEditor": true,
+  "submitButtonSelector": "#yuanbao-send-btn"
+}
+""";
 
 /// A Dictionariez export as people share it: two static dictionaries and
 /// one AI dictionary that fills a chat box.
@@ -137,13 +155,14 @@ void main() {
   });
 
   group("parseDictionariezJson", () {
-    test("reads static dictionaries and skips AI ones", () {
+    test("reads static and AI dictionaries", () {
       final result = parseDictionariezJson(_dictionariezExport);
       expect(result.dictionaries.map((d) => d.name), [
         "Longman English",
         "Collins",
+        "DeepSeek",
       ]);
-      expect(result.skippedDynamic, 1);
+      expect(result.chatCount, 1);
       expect(result.skippedInvalid, 0);
 
       final longman = result.dictionaries[0].config;
@@ -364,8 +383,9 @@ void main() {
         "Reverso (DE-EN)",
         "Eudic German [Lemma] (zh-CN)",
         "Cambridge [Lemma] (DE-EN)",
+        "DeepSeek (shape only)",
       ]);
-      expect(result.skippedDynamic, 1);
+      expect(result.chatCount, 1);
       expect(result.skippedInvalid, 0);
 
       final raw = (jsonDecode(text) as List).cast<Map<String, dynamic>>();
@@ -413,6 +433,135 @@ void main() {
       for (var i = 0; i < first.length; i++) {
         expect(again[i].config, first[i].config);
       }
+    });
+  });
+
+  group("AI chat dictionaries", () {
+    test("import every field Dictionariez uses", () {
+      final result = parseDictionariezJson(_yuanbaoShape);
+      expect(result.chatCount, 1);
+      final config = result.dictionaries.single.config;
+      expect(config.isChat, isTrue);
+      expect(config.problem, isNull);
+      expect(config.urlFor("Haus"), "https://yuanbao.tencent.com");
+      expect(config.css, ".side-bar { display: none !important; }");
+      final chat = config.chat!;
+      expect(chat.inputSelector, ".ql-editor");
+      expect(chat.submitSelector, "#yuanbao-send-btn");
+      expect(chat.richEditor, isTrue);
+      expect(chat.autoSend, isFalse);
+      expect(chat.promptWithContext, "Explain <word> in: <sentence>");
+    });
+
+    test("the older chatgptPrompt field still works", () {
+      final result = parseDictionariezJson(
+        '{"dictName": "Old", "windowUrl": "https://chat.example/", '
+        '"inputSelector": "textarea", "chatgptPrompt": "Define <word>"}',
+      );
+      expect(result.dictionaries.single.config.chat!.prompt, "Define <word>");
+    });
+
+    test("a chat entry without an input box is skipped", () {
+      final result = parseDictionariezJson(
+        '{"dictName": "No box", "windowUrl": "https://chat.example/", '
+        '"prompt": "Define <word>"}',
+      );
+      expect(result.dictionaries, isEmpty);
+      expect(result.skippedInvalid, 1);
+    });
+
+    test("export keeps the chat fields and auto send", () {
+      final first = parseDictionariezJson(_yuanbaoShape).dictionaries;
+      final edited = first.single.config.copyWith(
+        chat: () => first.single.config.chat!.copyWith(autoSend: true),
+      );
+      final json = exportDictionariezJson([
+        (name: first.single.name, config: edited),
+      ]);
+      final again = parseDictionariezJson(json).dictionaries.single;
+      expect(again.config, edited);
+      expect(again.config.chat!.autoSend, isTrue);
+    });
+
+    test("words use the prompt, sentences the translation prompt", () {
+      const chat = WebDictionaryChat(
+        inputSelector: "textarea",
+        prompt: "Explain <word> (<language>)",
+        translationPrompt: "Translate: <word>",
+      );
+      expect(chat.promptFor(" Haus "), "Explain Haus ()");
+      expect(chat.promptFor("give up"), "Explain give up ()");
+      expect(
+        chat.promptFor("Ich habe keine Zeit."),
+        "Translate: Ich habe keine Zeit.",
+      );
+      expect(
+        const WebDictionaryChat(inputSelector: "textarea").promptFor("Haus"),
+        "Haus",
+      );
+    });
+
+    test("sentences end with punctuation or have four or more words", () {
+      expect(isWebDictionarySentence("Haus"), isFalse);
+      expect(isWebDictionarySentence("give up on"), isFalse);
+      expect(isWebDictionarySentence("Wie geht's?"), isTrue);
+      expect(isWebDictionarySentence("我很好。"), isTrue);
+      expect(isWebDictionarySentence("one two three four"), isTrue);
+    });
+
+    test("a chat page needs http and an input selector, not <word>", () {
+      const chat = WebDictionaryChat(inputSelector: "textarea");
+      expect(
+        const WebDictionaryConfig(
+          urlTemplate: "https://chat.example/",
+          chat: chat,
+        ).problem,
+        isNull,
+      );
+      expect(
+        const WebDictionaryConfig(
+          urlTemplate: "file:///chat",
+          chat: chat,
+        ).problem,
+        WebDictionaryUrlProblem.notHttp,
+      );
+      expect(
+        const WebDictionaryConfig(
+          urlTemplate: "https://chat.example/",
+          chat: WebDictionaryChat(inputSelector: " "),
+        ).problem,
+        WebDictionaryUrlProblem.noInputSelector,
+      );
+    });
+  });
+
+  group("isWebDictionaryAdUrl", () {
+    test("matches ad networks and their subdomains", () {
+      expect(
+        isWebDictionaryAdUrl("https://securepubads.g.doubleclick.net/tag/js"),
+        isTrue,
+      );
+      expect(
+        isWebDictionaryAdUrl("https://pagead2.googlesyndication.com/x.js"),
+        isTrue,
+      );
+      expect(isWebDictionaryAdUrl("http://pos.baidu.com/s?x=1"), isTrue);
+      expect(isWebDictionaryAdUrl("https://ADNXS.com/ut"), isTrue);
+    });
+
+    test("leaves dictionary pages and look-alike hosts alone", () {
+      expect(
+        isWebDictionaryAdUrl("https://dictionary.cambridge.org/x"),
+        isFalse,
+      );
+      expect(isWebDictionaryAdUrl("https://notdoubleclick.net/"), isFalse);
+      expect(isWebDictionaryAdUrl("https://www.baidu.com/"), isFalse);
+      expect(
+        isWebDictionaryAdUrl("https://a.com/?ref=doubleclick.net"),
+        isFalse,
+      );
+      expect(isWebDictionaryAdUrl("data:text/plain,doubleclick.net"), isFalse);
+      expect(isWebDictionaryAdUrl("not a url"), isFalse);
     });
   });
 }

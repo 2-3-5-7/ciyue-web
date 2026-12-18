@@ -1,0 +1,31 @@
+name: Web dictionary page scripts
+
+on:
+  push:
+    paths:
+      - "lib/ui/core/word_display/web_dictionary_chat_script.dart"
+      - "test/js/**"
+      - ".github/workflows/web-dict-js.yml"
+  pull_request:
+    paths:
+      - "lib/ui/core/word_display/web_dictionary_chat_script.dart"
+      - "test/js/**"
+      - ".github/workflows/web-dict-js.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: test/js
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: node --test
