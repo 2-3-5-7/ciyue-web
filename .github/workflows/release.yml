@@ -4,6 +4,8 @@ on:
   push:
     tags:
       - "*"
+      # ciyue-web: web-v* tags have their own workflow (web-release.yml).
+      - "!web-v*"
 
 permissions:
   contents: write
