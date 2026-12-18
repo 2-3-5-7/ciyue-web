@@ -7,6 +7,7 @@ import "package:ciyue/core/providers.dart";
 import "package:ciyue/database/app/app.dart";
 import "package:ciyue/repositories/dictionary.dart";
 import "package:ciyue/repositories/web_dictionary.dart";
+import "package:ciyue/repositories/web_dictionary_defaults.dart";
 import "package:ciyue/services/ai.dart";
 import "package:ciyue/services/toast.dart";
 import "package:ciyue/src/generated/i18n/app_localizations.dart";
@@ -68,6 +69,16 @@ Future<void> showWebDictionaryMenu(BuildContext context) {
                 },
               ),
               ListTile(
+                key: const ValueKey("webDictAddBuiltIn"),
+                leading: const Icon(Icons.library_add_rounded),
+                title: Text(l10n.webDictAddBuiltIn),
+                subtitle: Text(l10n.webDictAddBuiltInDescription),
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  unawaited(addBuiltInWebDictionaries(context, ref));
+                },
+              ),
+              ListTile(
                 leading: const Icon(Icons.copy_all_rounded),
                 title: Text(l10n.webDictExport),
                 onTap: () async {
@@ -117,6 +128,49 @@ Future<void> showWebDictionaryMenu(BuildContext context) {
       },
     ),
   );
+}
+
+/// Adds the built-in dictionaries and presets that are missing, gives the
+/// new presets their rules and switches to the first one.
+Future<void> addBuiltInWebDictionaries(
+  BuildContext context,
+  WidgetRef ref,
+) async {
+  final l10n = AppLocalizations.of(context)!;
+  final DefaultDictionariesResult result;
+  try {
+    result = await addPnlDefaults(
+      ref.read(webDictionaryServiceProvider),
+      dictGroupDao,
+    );
+  } catch (e, stackTrace) {
+    talker.error("Failed to add the built-in dictionaries", e, stackTrace);
+    if (context.mounted) {
+      unawaited(ToastService.show(l10n.webDictAddBuiltInFailed, context));
+    }
+    return;
+  }
+  final presets = ref.read(dictionaryPresetsProvider.notifier);
+  for (final entry in result.presets.entries) {
+    await presets.setRule(entry.key, entry.value);
+  }
+  if (ref.read(dictionaryPresetsProvider).studyLanguage.isEmpty) {
+    await presets.setStudyLanguage("de");
+  }
+  final model = ref.read(dictManagerModelProvider);
+  await model.updateGroupList();
+  if (result.presets.isNotEmpty) {
+    await model.setCurrentGroup(result.presets.keys.first);
+  }
+  ref.read(manageDictionariesModelProvider).update();
+  if (context.mounted) {
+    unawaited(
+      ToastService.show(
+        l10n.webDictAddedBuiltIn(result.added, result.presets.length),
+        context,
+      ),
+    );
+  }
 }
 
 /// Loads [id] into the current group, the way ticking its box does.

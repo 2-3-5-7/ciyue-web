@@ -2035,5 +2035,15 @@
   "presetAutoSwitchDescription": "On lookup, move to the dictionary group whose rule fits; stay when the current one fits",
   "@presetAutoSwitchDescription": {},
   "presetStudyLanguage": "Current study language",
-  "@presetStudyLanguage": {}
+  "@presetStudyLanguage": {},
+  "webDictAddBuiltIn": "Add built-in dictionaries",
+  "webDictAddBuiltInDescription": "German dictionaries and AI pages from pnl.dev, with three presets",
+  "webDictAddBuiltInFailed": "Could not add the built-in dictionaries",
+  "webDictAddedBuiltIn": "Added {count} dictionaries and {presets} presets",
+  "@webDictAddedBuiltIn": {
+    "placeholders": {
+      "count": {"type": "int"},
+      "presets": {"type": "int"}
+    }
+  }
 }
