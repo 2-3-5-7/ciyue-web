@@ -51,11 +51,20 @@ class _FakeWebDictionaryService implements WebDictionaryService {
   list() async => created;
 }
 
-class _SpyManageDictionariesModel extends ManageDictionariesModel {
+/// Implements rather than extends: the real model opens the app database
+/// as soon as it is built, and tests have no database plugin.
+class _SpyManageDictionariesModel extends ChangeNotifier
+    implements ManageDictionariesModel {
   var updateCalls = 0;
 
   @override
+  Future<List<DictionaryListData>> dictionaries = Future.value([]);
+
+  @override
   void update() => updateCalls++;
+
+  @override
+  void updateWithList(List<DictionaryListData> dicts) {}
 }
 
 void main() {

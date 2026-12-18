@@ -496,7 +496,8 @@ class WebDictionary extends BaseLoadedDictionary {
       final cleaned = trimLookupWord(word);
       final headword = cleaned.isNotEmpty ? cleaned : word.trim();
       if (headword.isEmpty) continue;
-      final url = const HtmlEscape().convert(_config.urlFor(headword));
+      final url = const HtmlEscape(_entryEscape)
+          .convert(_config.urlFor(headword));
       return [
         DictionaryEntryData(
           headword: headword,
@@ -524,3 +525,12 @@ class WebDictionary extends BaseLoadedDictionary {
   Future<void> removeDictionary({int? dictionaryId}) =>
       WebDictionaryService(_db, _store).delete(dictionaryId ?? id);
 }
+
+/// Escapes what HTML needs but leaves `/` alone, so the link text stays a
+/// readable address.
+const _entryEscape = HtmlEscapeMode(
+  name: "webDictionaryEntry",
+  escapeLtGt: true,
+  escapeQuot: true,
+  escapeApos: true,
+);
