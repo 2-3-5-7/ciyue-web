@@ -108,6 +108,8 @@ jobs:
       include_dev_define: true
 
   build-macos:
+    # ciyue-web: the fork gets no macOS runner, so the job only waits and fails.
+    if: false
     uses: ./.github/workflows/macos-build.yml
     with:
       flutter_version: 3.50.3
