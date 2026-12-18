@@ -2045,5 +2045,30 @@
       "count": {"type": "int"},
       "presets": {"type": "int"}
     }
-  }
+  },
+  "webDictLemmaShowingOriginal": "Showing {word} as selected",
+  "@webDictLemmaShowingOriginal": {
+    "placeholders": {
+      "word": {"type": "String"}
+    }
+  },
+  "webDictLemmaUseBase": "Look up {lemma}",
+  "@webDictLemmaUseBase": {
+    "placeholders": {
+      "lemma": {"type": "String"}
+    }
+  },
+  "webDictLemmaUseOriginal": "Look up {word}",
+  "@webDictLemmaUseOriginal": {
+    "placeholders": {
+      "word": {"type": "String"}
+    }
+  },
+  "webDictLemma": "Look up the base form",
+  "webDictLemmaDescription": "German words are looked up as their base form (Häuser → Haus) when a lemma service is set",
+  "webDictLemmaService": "Lemma service",
+  "webDictLemmaServiceOff": "Off",
+  "webDictLemmaServiceHint": "Address with <word>, answering with the base form as plain text. Leave empty to turn it off.",
+  "webDictLemmaServiceInvalid": "The address must start with http:// or https:// and contain <word>",
+  "webDictLemmaServiceSuggested": "Use the pnl.dev service"
 }

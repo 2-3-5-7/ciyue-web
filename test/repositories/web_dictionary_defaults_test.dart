@@ -51,6 +51,16 @@ void main() {
       }
     });
 
+    test("English-German entries keep the word as selected", () {
+      for (final dict in pnlDefaultDictionaries()) {
+        expect(
+          dict.config.lemma,
+          !dict.name.contains("(EN-DE)"),
+          reason: dict.name,
+        );
+      }
+    });
+
     test("every preset names built-in dictionaries only", () {
       final names = {for (final d in pnlDefaultDictionaries()) d.name};
       for (final preset in pnlDefaultPresets) {

@@ -593,6 +593,7 @@ const preferencesAllowList = <String>{
   "webDictionaries",
   "webDictionaryPreloadAll",
   "webDictionaryMaxLive",
+  "webDictionaryLemmaService",
   "dictionaryPresetRules",
   "dictionaryPresetAutoSwitch",
   "dictionaryPresetLanguage",

@@ -292,6 +292,11 @@ class WebDictionaryConfig {
   /// settings (see [withSharedFrom]) to the others.
   final String site;
 
+  /// Look up the base form of a German word (Häuser → Haus) when a lemma
+  /// service is set in the app. Only pages use it; chat and API
+  /// dictionaries get the word as selected.
+  final bool lemma;
+
   const WebDictionaryConfig({
     required this.urlTemplate,
     this.css = "",
@@ -301,6 +306,7 @@ class WebDictionaryConfig {
     this.chat,
     this.api,
     this.site = "",
+    this.lemma = true,
   });
 
   bool get isChat => chat != null;
@@ -355,6 +361,7 @@ class WebDictionaryConfig {
             )
           : null,
       site: json["site"] as String? ?? "",
+      lemma: json["lemma"] as bool? ?? true,
     );
   }
 
@@ -367,6 +374,7 @@ class WebDictionaryConfig {
     if (chat != null) "chat": chat!.toJson(),
     if (api != null) "api": api!.toJson(),
     if (site.isNotEmpty) "site": site,
+    if (!lemma) "lemma": false,
   };
 
   WebDictionaryConfig copyWith({
@@ -378,6 +386,7 @@ class WebDictionaryConfig {
     WebDictionaryChat? Function()? chat,
     WebDictionaryApi? Function()? api,
     String? site,
+    bool? lemma,
   }) {
     return WebDictionaryConfig(
       urlTemplate: urlTemplate ?? this.urlTemplate,
@@ -388,6 +397,7 @@ class WebDictionaryConfig {
       chat: chat != null ? chat() : this.chat,
       api: api != null ? api() : this.api,
       site: site ?? this.site,
+      lemma: lemma ?? this.lemma,
     );
   }
 
@@ -419,7 +429,8 @@ class WebDictionaryConfig {
       other.autoDarkMode == autoDarkMode &&
       other.chat == chat &&
       other.api == api &&
-      other.site == site;
+      other.site == site &&
+      other.lemma == lemma;
 
   @override
   int get hashCode => Object.hash(
@@ -431,6 +442,7 @@ class WebDictionaryConfig {
     chat,
     api,
     site,
+    lemma,
   );
 
   /// Why this config cannot be saved, or null when it can.
@@ -560,6 +572,8 @@ WebDictionaryImportResult parseDictionariezJson(String text) {
       spaceReplacement: text("fixSpaceInWords"),
       adBlock: map["noAdBlocker"] != true,
       autoDarkMode: map["noAutoDarkMode"] != true,
+      // Ciyue's own key; Dictionariez has no lemma service.
+      lemma: map["ciyueNoLemma"] != true,
       chat: isChat
           ? WebDictionaryChat(
               inputSelector: inputSelector,
@@ -606,6 +620,7 @@ String exportDictionariezJson(List<ImportedWebDictionary> dictionaries) {
           "fixSpaceInWords": dict.config.spaceReplacement,
         if (!dict.config.adBlock) "noAdBlocker": true,
         if (!dict.config.autoDarkMode) "noAutoDarkMode": true,
+        if (!dict.config.lemma) "ciyueNoLemma": true,
         ...?_chatExport(dict.config.chat),
       },
   ]);

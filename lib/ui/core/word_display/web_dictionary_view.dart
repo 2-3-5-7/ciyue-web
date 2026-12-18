@@ -9,6 +9,7 @@ import "package:ciyue/core/app_globals.dart";
 import "package:ciyue/core/providers.dart";
 import "package:ciyue/repositories/web_dictionary.dart";
 import "package:ciyue/repositories/web_dictionary_ad_hosts.dart";
+import "package:ciyue/services/lemma.dart";
 import "package:ciyue/src/generated/i18n/app_localizations.dart";
 import "package:ciyue/ui/core/word_display/web_dictionary_api_view.dart";
 import "package:ciyue/ui/core/word_display/web_dictionary_chat_script.dart";
@@ -185,6 +186,15 @@ class _WebDictionaryViewState extends ConsumerState<WebDictionaryView> {
   String? _loadedUrl;
   Future<WebViewEnvironment>? _environment;
 
+  /// The page address for the current word, once its base form is known.
+  String? _pageUrl;
+
+  /// The word a base form was asked for, so one lookup asks only once.
+  String? _lemmaAskedFor;
+
+  /// Look up the word as selected this once, not its base form.
+  bool _showOriginal = false;
+
   /// Identifies the current chat lookup, so reports from a page that was
   /// opened for an earlier word are ignored.
   int _chatToken = 0;
@@ -244,8 +254,8 @@ class _WebDictionaryViewState extends ConsumerState<WebDictionaryView> {
   @override
   void didUpdateWidget(WebDictionaryView oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.word != oldWidget.word) _showOriginal = false;
     final config = widget.dictionary.config;
-    final url = config.urlFor(widget.word);
     final controller = _controller;
     if (controller == null) return;
     if (config.isChat) {
@@ -253,13 +263,68 @@ class _WebDictionaryViewState extends ConsumerState<WebDictionaryView> {
           config.chat != oldWidget.dictionary.config.chat) {
         _restartChat();
       }
-      return;
     }
-    if (url != _loadedUrl) {
-      _loadedUrl = url;
-      _contentHeight = 0;
-      unawaited(controller.loadUrl(urlRequest: URLRequest(url: WebUri(url))));
+    // Pages load their new address from build, once the base form of the
+    // new word is known.
+  }
+
+  bool get _usesLemma {
+    final config = widget.dictionary.config;
+    return !config.isChat &&
+        config.api == null &&
+        config.lemma &&
+        lemmaService.enabled &&
+        canLemmatize(widget.word);
+  }
+
+  /// The word to open the page for, or null while its base form is being
+  /// asked for.
+  String? _pageWord() {
+    final word = widget.word;
+    if (!_usesLemma || _showOriginal) return word;
+    final known = lemmaService.cached(word);
+    if (known != null) return known;
+    if (_lemmaAskedFor != word) {
+      _lemmaAskedFor = word;
+      unawaited(
+        lemmaService.lemmaOf(word).then((_) {
+          if (mounted && widget.word == word) setState(() {});
+        }),
+      );
     }
+    // A failed lookup is not cached; it answers with the word itself.
+    return null;
+  }
+
+  /// "Häuser → Haus" with a button to look up the selected form once.
+  Widget _lemmaBar(BuildContext context, String lemma) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              _showOriginal
+                  ? l10n.webDictLemmaShowingOriginal(widget.word)
+                  : "${widget.word} → $lemma",
+              style: theme.textTheme.bodySmall,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          TextButton(
+            key: const ValueKey("webDictLemmaToggle"),
+            onPressed: () => setState(() => _showOriginal = !_showOriginal),
+            child: Text(
+              _showOriginal
+                  ? l10n.webDictLemmaUseBase(lemma)
+                  : l10n.webDictLemmaUseOriginal(widget.word),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   /// Opens the chat page again, which starts a new conversation on most
@@ -390,7 +455,9 @@ class _WebDictionaryViewState extends ConsumerState<WebDictionaryView> {
     WebViewEnvironment? environment,
   }) {
     final config = widget.dictionary.config;
-    final url = config.urlFor(widget.word);
+    final url = config.isChat
+        ? config.urlFor(widget.word)
+        : _pageUrl ?? config.urlFor(widget.word);
     _loadedUrl ??= url;
     // Android, iOS and macOS block ad requests with content blockers.
     // WebView2 on Windows has none, so there every request is checked
@@ -517,6 +584,26 @@ class _WebDictionaryViewState extends ConsumerState<WebDictionaryView> {
     final isDark = _isDark(context);
     if (!webDictionaryLoadGate.request(this)) return _waitingForRoom(context);
     final isChat = widget.dictionary.config.isChat;
+    String? lemma;
+    if (!isChat) {
+      final pageWord = _pageWord();
+      if (pageWord == null) {
+        const spinner = Center(child: EInkAwareSpinner());
+        return widget.isExpansion
+            ? const SizedBox(height: 160, child: spinner)
+            : spinner;
+      }
+      final url = widget.dictionary.config.urlFor(pageWord);
+      _pageUrl = url;
+      final controller = _controller;
+      if (controller != null && url != _loadedUrl) {
+        _loadedUrl = url;
+        _contentHeight = 0;
+        unawaited(controller.loadUrl(urlRequest: URLRequest(url: WebUri(url))));
+      }
+      final base = _usesLemma ? lemmaService.cached(widget.word) : null;
+      if (base != null && base != widget.word.trim()) lemma = base;
+    }
     final maxHeight = MediaQuery.of(context).size.height * 0.75;
     // A chat page grows as the answer streams in, so in the expanded
     // layout it gets a fixed height and scrolls inside.
@@ -558,7 +645,16 @@ class _WebDictionaryViewState extends ConsumerState<WebDictionaryView> {
     final sized = height == null
         ? webview
         : SizedBox(height: height, child: webview);
-    if (!isChat) return sized;
+    if (!isChat) {
+      if (lemma == null) return sized;
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _lemmaBar(context, lemma),
+          if (height == null) Expanded(child: sized) else sized,
+        ],
+      );
+    }
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [

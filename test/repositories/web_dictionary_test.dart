@@ -676,4 +676,30 @@ void main() {
       expect(store.get(other)!.css, chatPage.css);
     });
   });
+
+  group("base form switch", () {
+    test("is on by default and only stored when off", () {
+      const on = WebDictionaryConfig(urlTemplate: "https://a.com/<word>");
+      expect(on.lemma, isTrue);
+      expect(on.toJson().containsKey("lemma"), isFalse);
+      final off = on.copyWith(lemma: false);
+      expect(off.toJson()["lemma"], isFalse);
+      expect(WebDictionaryConfig.fromJson(off.toJson()), off);
+    });
+
+    test("travels through export and import as ciyueNoLemma", () {
+      final json = exportDictionariezJson([
+        (
+          name: "Cambridge (EN-DE)",
+          config: const WebDictionaryConfig(
+            urlTemplate: "https://a.com/<word>",
+            lemma: false,
+          ),
+        ),
+      ]);
+      expect(json, contains('"ciyueNoLemma": true'));
+      final back = parseDictionariezJson(json).dictionaries.single;
+      expect(back.config.lemma, isFalse);
+    });
+  });
 }

@@ -9,6 +9,7 @@ import "package:ciyue/repositories/dictionary.dart";
 import "package:ciyue/repositories/web_dictionary.dart";
 import "package:ciyue/repositories/web_dictionary_defaults.dart";
 import "package:ciyue/services/ai.dart";
+import "package:ciyue/services/lemma.dart";
 import "package:ciyue/services/toast.dart";
 import "package:ciyue/src/generated/i18n/app_localizations.dart";
 import "package:ciyue/ui/core/word_display/web_dictionary_view.dart";
@@ -113,6 +114,22 @@ Future<void> showWebDictionaryMenu(BuildContext context) {
                   unawaited(showMaxLiveWebPagesDialog(context));
                 },
               ),
+              ListTile(
+                key: const ValueKey("webDictLemmaServiceTile"),
+                leading: const Icon(Icons.spellcheck_rounded),
+                title: Text(l10n.webDictLemmaService),
+                subtitle: Text(
+                  lemmaService.enabled
+                      ? prefs.getString(lemmaServicePrefsKey) ?? ""
+                      : l10n.webDictLemmaServiceOff,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  unawaited(showLemmaServiceDialog(context));
+                },
+              ),
               SwitchListTile(
                 secondary: const Icon(Icons.layers_outlined),
                 title: Text(l10n.webDictPreloadAll),
@@ -128,6 +145,88 @@ Future<void> showWebDictionaryMenu(BuildContext context) {
       },
     ),
   );
+}
+
+/// Asks for the app-wide lemma service address.
+Future<void> showLemmaServiceDialog(BuildContext context) {
+  return showDialog<void>(
+    context: context,
+    builder: (_) => const LemmaServiceDialog(),
+  );
+}
+
+class LemmaServiceDialog extends StatefulWidget {
+  const LemmaServiceDialog({super.key});
+
+  @override
+  State<LemmaServiceDialog> createState() => _LemmaServiceDialogState();
+}
+
+class _LemmaServiceDialogState extends State<LemmaServiceDialog> {
+  late final _address = TextEditingController(
+    text: prefs.getString(lemmaServicePrefsKey) ?? "",
+  );
+  String? _error;
+
+  @override
+  void dispose() {
+    _address.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final text = _address.text.trim();
+    if (text.isNotEmpty && !isValidLemmaService(text)) {
+      setState(
+        () => _error = AppLocalizations.of(context)!.webDictLemmaServiceInvalid,
+      );
+      return;
+    }
+    await prefs.setString(lemmaServicePrefsKey, text);
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return AlertDialog(
+      title: Text(l10n.webDictLemmaService),
+      content: SizedBox(
+        width: 480,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextField(
+              key: const ValueKey("webDictLemmaServiceAddress"),
+              controller: _address,
+              autocorrect: false,
+              keyboardType: TextInputType.url,
+              decoration: InputDecoration(
+                hintText: suggestedLemmaService,
+                helperText: l10n.webDictLemmaServiceHint,
+                helperMaxLines: 3,
+                errorText: _error,
+              ),
+            ),
+            const SizedBox(height: 8),
+            TextButton(
+              onPressed: () =>
+                  setState(() => _address.text = suggestedLemmaService),
+              child: Text(l10n.webDictLemmaServiceSuggested),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l10n.cancel),
+        ),
+        FilledButton(onPressed: _save, child: Text(l10n.save)),
+      ],
+    );
+  }
 }
 
 /// Adds the built-in dictionaries and presets that are missing, gives the
@@ -217,6 +316,7 @@ class _WebDictionaryFormDialogState
   late final TextEditingController _translationPrompt;
   late bool _adBlock;
   late bool _autoDark;
+  late bool _lemma;
   late _WebDictKind _kind;
   late final TextEditingController _apiModel;
   late final TextEditingController _apiPrompt;
@@ -241,6 +341,7 @@ class _WebDictionaryFormDialogState
     _space = TextEditingController(text: config?.spaceReplacement ?? "");
     _adBlock = config?.adBlock ?? true;
     _autoDark = config?.autoDarkMode ?? true;
+    _lemma = config?.lemma ?? true;
     final chat = config?.chat;
     final api = config?.api;
     _kind = api != null
@@ -318,6 +419,7 @@ class _WebDictionaryFormDialogState
       spaceReplacement: _space.text.trim(),
       adBlock: _adBlock,
       autoDarkMode: _autoDark,
+      lemma: _lemma,
       chat: _isChat
           ? WebDictionaryChat(
               inputSelector: _input.text.trim(),
@@ -649,6 +751,15 @@ class _WebDictionaryFormDialogState
                   value: _autoDark,
                   onChanged: (value) => setState(() => _autoDark = value),
                 ),
+                if (!_isChat)
+                  SwitchListTile(
+                    key: const ValueKey("webDictLemma"),
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(l10n.webDictLemma),
+                    subtitle: Text(l10n.webDictLemmaDescription),
+                    value: _lemma,
+                    onChanged: (value) => setState(() => _lemma = value),
+                  ),
               ],
             ],
           ),

@@ -1840,5 +1840,15 @@
   "webDictAddBuiltIn": "添加内置词典",
   "webDictAddBuiltInDescription": "pnl.dev 上的德语词典和 AI 页面，附带三个预设",
   "webDictAddBuiltInFailed": "内置词典没有添加成功",
-  "webDictAddedBuiltIn": "已添加 {count} 本词典、{presets} 个预设"
+  "webDictAddedBuiltIn": "已添加 {count} 本词典、{presets} 个预设",
+  "webDictLemmaShowingOriginal": "正在按原词 {word} 查",
+  "webDictLemmaUseBase": "查原形 {lemma}",
+  "webDictLemmaUseOriginal": "查原词 {word}",
+  "webDictLemma": "查原形",
+  "webDictLemmaDescription": "设了词形还原服务时，德语词按原形查（Häuser → Haus）",
+  "webDictLemmaService": "词形还原服务",
+  "webDictLemmaServiceOff": "关",
+  "webDictLemmaServiceHint": "带 <word> 的地址，返回纯文本的原形。留空就是关掉。",
+  "webDictLemmaServiceInvalid": "地址要以 http:// 或 https:// 开头，并且含 <word>",
+  "webDictLemmaServiceSuggested": "用 pnl.dev 上的服务"
 }
