@@ -9,6 +9,7 @@
 | [import-format.md](import-format.md) | Dictionariez JSON 导入导出格式、字段对照 | M2 已更新 |
 | [ai-dictionaries.md](ai-dictionaries.md) | AI 对话页词典：填提示词、按发送才发 | M2 已完成 |
 | [ad-blocking.md](ad-blocking.md) | 请求级去广告：名单、各平台怎么拦 | M2 已完成 |
+| [presets.md](presets.md) | API 词典、同站多条目、预设、设备并发上限 | M3 已完成 |
 | [progress.md](progress.md) | 做到哪了、下一步做什么（换会话时从这里接着做） | 随时更新 |
 | [testing.md](testing.md) | 自动测试覆盖了什么、手工测试用例、只能真机做的检查 | M1 已完成 |
 | [sync.md](sync.md) | 配置同步的计划 | M4 计划中 |
