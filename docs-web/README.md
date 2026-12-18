@@ -25,3 +25,13 @@
 - 新代码放在独立文件里，对上游 Ciyue 只改少量“钩子”，方便以后合并上游更新。
 - 配置存在 SharedPreferences 里，不改数据库表结构，避免和上游的数据库迁移冲突。
 - 不复制 Dictionariez 的代码（GPL）；只读取它公开的 JSON 配置格式。
+
+## 下载测试包
+
+每次推送到 main，GitHub Actions 的 “Flutter” 工作流都会跑测试并打包：
+
+1. 打开仓库的 Actions 页面，点最新一次成功的 “Flutter” 运行。
+2. 页面底部 Artifacts 里：
+   - **Apk**：`app-full-dev-release.apk`，包名带 `.full.dev`，可以和官方 Ciyue 同时装。没有正式签名，用的是调试签名。
+   - **Windows**：解压后运行 `ciyue.exe`，不用安装。
+3. 下载需要登录 GitHub；包保留 90 天。
