@@ -13,6 +13,7 @@ import "package:ciyue/services/platform.dart";
 import "package:ciyue/services/toast.dart";
 import "package:ciyue/src/generated/i18n/app_localizations.dart";
 import "package:ciyue/ui/core/loading_dialog.dart";
+import "package:ciyue/ui/pages/settings/manage_dictionaries/web_dictionaries.dart";
 import "package:ciyue/ui/pages/settings/personal_dictionary/personal_dictionary_io.dart";
 import "package:ciyue/utils.dart";
 import "package:flutter/services.dart";
@@ -1352,6 +1353,9 @@ class _DictionaryCardState extends ConsumerState<DictionaryCard> {
     if (DictionaryType.isPersonal(dictionary.type)) {
       return _buildPersonalCard(context, theme, colorScheme, l10n);
     }
+    if (DictionaryType.isWeb(dictionary.type)) {
+      return WebDictionaryCard(dictionary: dictionary);
+    }
 
     final String title;
     if (dictionary.title != null && dictionary.title != "") {
@@ -2188,6 +2192,7 @@ class ManageDictionariesPageState extends State<ManageDictionariesPage> {
           ),
           const AddButton(),
           const NewPersonalDictionaryButton(),
+          const WebDictionaryMenuButton(),
         ],
       ),
       body: Center(

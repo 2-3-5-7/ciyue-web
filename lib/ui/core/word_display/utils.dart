@@ -6,11 +6,13 @@ import "package:ciyue/core/providers.dart";
 import "package:ciyue/src/generated/i18n/app_localizations.dart";
 import "package:ciyue/repositories/settings.dart";
 import "package:ciyue/repositories/stardict.dart";
+import "package:ciyue/repositories/web_dictionary.dart";
 import "package:ciyue/services/floating_window.dart";
 import "package:ciyue/ui/core/e_ink.dart";
 import "package:ciyue/ui/core/search_bar.dart";
 import "package:ciyue/ui/core/word_display/entry_anchor.dart";
 import "package:ciyue/ui/core/word_display/stardict_native_view.dart";
+import "package:ciyue/ui/core/word_display/web_dictionary_view.dart";
 import "package:ciyue/ui/core/word_display/webview_helpers.dart";
 import "package:ciyue/ui/core/word_display/webview_widgets.dart";
 import "package:ciyue/utils.dart";
@@ -204,6 +206,14 @@ class _WordContentViewState extends ConsumerState<_WordContentView> {
     // below.
     final settings = ref.watch(settingsProvider);
     final dict = ref.watch(dictManagerProvider).dicts[widget.dictId];
+    if (dict is WebDictionary) {
+      return WebDictionaryView(
+        key: ValueKey("web_${widget.dictId}_${identityHashCode(dict)}"),
+        word: widget.word,
+        dictionary: dict,
+        isExpansion: widget.isExpansion,
+      );
+    }
     if (dict is Stardict) {
       final lookup = ref.watch(dictionaryLookupProvider(widget.word)).value;
       final nativeEntries = lookup == null

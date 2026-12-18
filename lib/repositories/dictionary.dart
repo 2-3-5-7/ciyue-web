@@ -10,6 +10,7 @@ import "package:ciyue/models/dictionary_lookup.dart";
 import "package:ciyue/repositories/dictionary_import_failure.dart";
 import "package:ciyue/repositories/personal_dictionary.dart";
 import "package:ciyue/repositories/stardict.dart";
+import "package:ciyue/repositories/web_dictionary.dart";
 import "package:ciyue/repositories/zim.dart";
 import "package:ciyue/src/generated/i18n/app_localizations.dart";
 import "package:ciyue/services/lookup_keys.dart";
@@ -53,6 +54,7 @@ LoadedDictionary createLoadedDictionary({
   if (DictionaryType.isZim(type)) return Zim(path: path);
   if (DictionaryType.isStardict(type)) return Stardict(path: path);
   if (DictionaryType.isPersonal(type)) return PersonalDictionary(path: path);
+  if (DictionaryType.isWeb(type)) return WebDictionary(path: path);
   return Mdict(path: path);
 }
 
@@ -218,7 +220,7 @@ class DictManager {
       final toRemove = <int>[];
       for (var i = 0; i < added.length; i++) {
         if (!added[i]) {
-          if (DictionaryType.isPersonal(failedRows[i]?.type ?? -1)) {
+          if (DictionaryType.isFileless(failedRows[i]?.type ?? -1)) {
             talker.warning(
               "Keeping personal dictionary ${validDictIds[i]} "
               "(${validPaths[i]}) after a failed load; its list row is "

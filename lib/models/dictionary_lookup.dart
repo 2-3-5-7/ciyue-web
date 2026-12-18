@@ -95,9 +95,19 @@ abstract final class DictionaryType {
   /// `DictionaryList.path` is the sentinel `personal:<id>`, never a file.
   static const int personal = 4;
 
+  /// An online dictionary shown as a web page (ciyue-web). Its
+  /// `DictionaryList.path` is the sentinel `web:<id>`; the URL template and
+  /// the rest of its settings live in `WebDictionaryStore`.
+  static const int web = 5;
+
   static bool isStardict(int type) => type == stardict;
   static bool isZim(int type) => type == zim;
   static bool isPersonal(int type) => type == personal;
+  static bool isWeb(int type) => type == web;
+
+  /// Dictionaries with no files on disk: nothing to sync, index or find
+  /// missing.
+  static bool isFileless(int type) => isPersonal(type) || isWeb(type);
 }
 
 /// A dictionary loaded by the dictionary manager, regardless of its file

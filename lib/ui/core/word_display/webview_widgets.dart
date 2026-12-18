@@ -1015,6 +1015,15 @@ typedef _WindowsWebViewSetup = ({
 });
 
 Future<WebViewEnvironment>? _windowsWebViewEnvironmentFuture;
+
+/// The one WebView2 environment of the app. Web dictionaries share it, so
+/// their cookies and logins live in the same profile folder.
+Future<WebViewEnvironment> sharedWindowsWebViewEnvironment() =>
+    _windowsWebViewEnvironmentFuture ??= WebViewEnvironment.create(
+      settings: WebViewEnvironmentSettings(
+        userDataFolder: windowsWebview2Directory,
+      ),
+    );
 Future<String>? _darkReaderSourceFuture;
 
 Future<String> _loadDarkReaderSource() => _darkReaderSourceFuture ??= rootBundle
@@ -1023,12 +1032,7 @@ Future<String> _loadDarkReaderSource() => _darkReaderSourceFuture ??= rootBundle
 Future<_WindowsWebViewSetup> _prepareWindowsWebView({
   required bool useDarkReader,
 }) async {
-  final environment = await (_windowsWebViewEnvironmentFuture ??=
-      WebViewEnvironment.create(
-        settings: WebViewEnvironmentSettings(
-          userDataFolder: windowsWebview2Directory,
-        ),
-      ));
+  final environment = await sharedWindowsWebViewEnvironment();
   final darkReaderSource = useDarkReader ? await _loadDarkReaderSource() : "";
   return (environment: environment, darkReaderSource: darkReaderSource);
 }

@@ -137,7 +137,7 @@ class DictionarySyncService {
     // upload, download, or restore; without this the MDX branch below
     // would stat `personal:<id>.mdx` and silently drop the dictionary
     // from the sync preview.
-    if (DictionaryType.isPersonal(dictionary.type)) return null;
+    if (DictionaryType.isFileless(dictionary.type)) return null;
     if (DictionaryType.isZim(dictionary.type)) {
       return _readLocalZimPackage(dictionary);
     }

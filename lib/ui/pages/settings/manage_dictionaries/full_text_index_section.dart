@@ -62,7 +62,7 @@ class _FullTextIndexSectionState extends ConsumerState<FullTextIndexSection> {
     final type = await dictionaryListDao.getType(widget.id);
     if (!mounted) return;
     setState(() {
-      if (DictionaryType.isPersonal(type)) {
+      if (DictionaryType.isFileless(type)) {
         _isPersonal = true;
       } else {
         _dictionary = createLoadedDictionary(path: widget.path, type: type);

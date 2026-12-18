@@ -140,7 +140,7 @@ class FullTextSearchService extends ChangeNotifier {
         // dictionary is in it, else from the dictionary-list lookup.
         final dictionary = byId[entry.dictionaryId];
         final type = dictionary?.type ?? await _typeOf(entry.dictionaryId);
-        if (type != null && DictionaryType.isPersonal(type)) {
+        if (type != null && DictionaryType.isFileless(type)) {
           await store.dropDictionary(entry.dictionaryId);
           _states.remove(entry.dictionaryId);
           continue;
@@ -221,7 +221,7 @@ class FullTextSearchService extends ChangeNotifier {
     // Personal dictionaries have no files: the sentinel `personal:<id>`
     // is not a base path, so never let a future file-layout change read
     // `personal:<id>.mdx` (or any other spelling) as a dictionary file.
-    if (DictionaryType.isPersonal(type)) return "";
+    if (DictionaryType.isFileless(type)) return "";
     final candidates = <String>[];
     if (DictionaryType.isStardict(type)) {
       candidates.addAll([
@@ -252,7 +252,7 @@ class FullTextSearchService extends ChangeNotifier {
   /// full-text search, so there is nothing to build and no failure to
   /// report: this is a no-op for them, and the state stays notBuilt.
   Future<void> ensureBuilt(LoadedDictionary dictionary) {
-    if (DictionaryType.isPersonal(dictionary.type)) {
+    if (DictionaryType.isFileless(dictionary.type)) {
       return Future.value();
     }
     final existing = _builds[dictionary.id];
@@ -430,7 +430,7 @@ class FullTextSearchService extends ChangeNotifier {
       // drag the aggregate status to notBuilt (or failed), which would
       // make the search bar claim an index is missing for them.
       if (dictionary is LoadedDictionary &&
-          DictionaryType.isPersonal(dictionary.type)) {
+          DictionaryType.isFileless(dictionary.type)) {
         continue;
       }
       switch (stateFor(dictionary.id).status) {

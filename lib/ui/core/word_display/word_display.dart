@@ -19,6 +19,7 @@ import "package:ciyue/ui/core/word_display/pager_context.dart";
 import "package:ciyue/ui/core/word_display/paging_buttons.dart";
 import "package:ciyue/ui/core/word_display/panel_header.dart";
 import "package:ciyue/ui/core/word_display/utils.dart";
+import "package:ciyue/ui/core/word_display/web_dictionary_view.dart";
 import "package:ciyue/ui/core/word_display/webview_helpers.dart";
 import "package:ciyue/ui/pages/main/home/app_bar.dart" show GroupSelectorButton;
 import "package:ciyue/ui/pages/main/main.dart" show MainPage;
@@ -927,6 +928,12 @@ class _WordDisplayState extends ConsumerState<WordDisplay> {
           child: _buildWebView(id),
         ),
     ];
+    if (ref.watch(webDictionaryPreloadAllProvider)) {
+      return PreloadedTabView(
+        swipeEnabled: widget.pagerInfo == null,
+        children: children,
+      );
+    }
     return TabBarView(
       physics: widget.pagerInfo != null
           ? const NeverScrollableScrollPhysics()

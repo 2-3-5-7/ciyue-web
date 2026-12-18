@@ -590,6 +590,8 @@ const preferencesAllowList = <String>{
   "eInkMode",
   "themeSeedColor",
   "dictionaryCustomCss",
+  "webDictionaries",
+  "webDictionaryPreloadAll",
   "dictionaryBackgroundColor",
   "dictionaryDarkReaderEnabled",
   "contentScale",
