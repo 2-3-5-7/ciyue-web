@@ -67,6 +67,10 @@ android {
         release {
             if (keystorePropertiesFile.exists()) {
                 signingConfig = signingConfigs.getByName("release")
+            } else {
+                // ciyue-web: forks have no release key, and an unsigned APK
+                // will not install. Fall back to the debug key.
+                signingConfig = signingConfigs.getByName("debug")
             }
         }
 
