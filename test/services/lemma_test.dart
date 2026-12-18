@@ -16,6 +16,9 @@ void main() {
       expect(canLemmatize("Häuser"), isTrue);
       expect(canLemmatize("zu Hause"), isFalse);
       expect(canLemmatize(" "), isFalse);
+      expect(canLemmatize("Haus."), isFalse);
+      expect(canLemmatize("a" * 81), isFalse);
+      expect(canLemmatize("E-Mail"), isTrue);
     });
 
     test("an answer counts only when it is one plain word", () {

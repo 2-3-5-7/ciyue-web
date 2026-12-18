@@ -15,7 +15,7 @@ import "package:http/http.dart" as http;
 const lemmaServicePrefsKey = "webDictionaryLemmaService";
 
 /// Zack's service, offered in settings as a one-tap fill.
-const suggestedLemmaService = "https://dict.w0w.qzz.io/?w=<word>&d=raw";
+const suggestedLemmaService = "https://dict.308611.xyz/?w=<word>&d=raw";
 
 /// Whether [template] can be used: http(s) and containing `<word>`.
 bool isValidLemmaService(String template) {
@@ -30,9 +30,10 @@ bool isValidLemmaService(String template) {
 /// Whether [text] should be sent to the service: one word, no spaces.
 bool canLemmatize(String text) {
   final trimmed = text.trim();
-  return trimmed.isNotEmpty &&
-      trimmed.length <= 64 &&
-      !trimmed.contains(RegExp(r"\s"));
+  // The words the lemma router accepts: one German word, at most 80
+  // characters. Anything else (a phrase, punctuation) is looked up as is.
+  return trimmed.length <= 80 &&
+      RegExp(r"^[a-zA-ZäöüÄÖÜß0-9\-]+$").hasMatch(trimmed);
 }
 
 /// The base form in a service answer, or null when the answer is not one
@@ -76,10 +77,14 @@ class LemmaService {
     }
     final known = _cache[key];
     if (known != null) return Future.value(known);
-    return _pending[key] ??= _fetch(
-      template,
-      key,
-    ).whenComplete(() => _pending.remove(key));
+    final pending = _pending[key];
+    if (pending != null) return pending;
+    final fetch = _fetch(template, key);
+    _pending[key] = fetch;
+    // Clears the entry once done. A whenComplete callback that returned
+    // the removed future would wait for itself and never finish.
+    unawaited(fetch.then((_) => _pending.remove(key)));
+    return fetch;
   }
 
   Future<String> _fetch(String template, String word) async {
