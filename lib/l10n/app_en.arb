@@ -2070,5 +2070,72 @@
   "webDictLemmaServiceOff": "Off",
   "webDictLemmaServiceHint": "Address with <word>, answering with the base form as plain text. Leave empty to turn it off.",
   "webDictLemmaServiceInvalid": "The address must start with http:// or https:// and contain <word>",
-  "webDictLemmaServiceSuggested": "Use the pnl.dev service"
+  "webDictLemmaServiceSuggested": "Use the pnl.dev service",
+  "webRestoreTitle": "Restore web dictionaries",
+  "webRestoreRemoves": "Restoring exactly deletes {count} items this backup does not have:",
+  "@webRestoreRemoves": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "webRestoreMore": "and {count} more",
+  "@webRestoreMore": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "webRestoreExact": "Restore exactly",
+  "webRestoreExactDescription": "This device ends up as it was when the backup was made",
+  "webRestoreMerge": "Merge",
+  "webRestoreMergeDescription": "Add and update from the backup, delete nothing",
+  "webRestorePreset": "Preset: {name}",
+  "@webRestorePreset": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "webConfigCloud": "Web dictionary settings (manual)",
+  "webConfigCloudDescription": "Web dictionaries, presets, the lemma service and the study language are not synced automatically; copy them with these buttons. Each upload is kept as a version: the cloud keeps the latest and 3 older ones.",
+  "webConfigUpload": "Upload: replace the cloud copy with this device",
+  "webConfigDownload": "Download: replace this device with a cloud copy",
+  "webConfigUploadConfirm": "Upload this device's {dictionaries} web dictionaries and {presets} presets as the newest version? Up to 3 earlier versions are kept.",
+  "@webConfigUploadConfirm": {
+    "placeholders": {
+      "dictionaries": {"type": "int"},
+      "presets": {"type": "int"}
+    }
+  },
+  "webConfigUploaded": "Uploaded as the newest version",
+  "webConfigNoVersions": "There is no web dictionary configuration in the cloud yet. Upload one from a device first.",
+  "webConfigPickVersion": "Pick a version",
+  "webConfigLatest": "Latest",
+  "webConfigDownloadConfirm": "This device will match the version from {version}.",
+  "@webConfigDownloadConfirm": {
+    "placeholders": {
+      "version": {"type": "String"}
+    }
+  },
+  "webConfigDownloadChanges": "{count} items added or updated",
+  "@webConfigDownloadChanges": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "webConfigDownloadRemoves": "{count} items deleted:",
+  "@webConfigDownloadRemoves": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "webConfigNothingChanges": "This device already matches that version.",
+  "webConfigDownloaded": "This device now matches the cloud version",
+  "webConfigFailed": "Failed: {error}",
+  "@webConfigFailed": {
+    "placeholders": {
+      "error": {"type": "String"}
+    }
+  },
+  "webConfigOverwrite": "Overwrite",
+  "webConfigDeviceName": "This device's name",
+  "webConfigDeviceNameHint": "Shown with this device's uploads, nothing else"
 }

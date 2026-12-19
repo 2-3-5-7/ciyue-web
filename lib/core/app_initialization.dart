@@ -3,7 +3,7 @@ import "dart:io";
 
 import "package:ciyue/core/app_globals.dart";
 import "package:ciyue/services/backup.dart" show onWebSettingsImported;
-import "package:ciyue/services/cloud_sync/web_settings_sync_app.dart";
+import "package:ciyue/services/cloud_sync/web_settings_app.dart";
 import "package:ciyue/core/app_router.dart";
 import "package:ciyue/repositories/dictionary.dart";
 import "package:ciyue/repositories/hunspell.dart";
@@ -296,8 +296,7 @@ Future<void> initApp({bool isFloatingWindow = false}) async {
   // Hunspell sources are filtered by the active group, so the group must be
   // loaded first even though neither blocks the first frame.
   unawaited(initGroup().then((_) => reloadHunspell()));
-  // ciyue-web: note when web settings change, for the sync.
-  startWebSettingsEditStamps();
+  // ciyue-web: show web settings restored from a backup or the cloud.
   onWebSettingsImported = reloadAfterWebSettingsImport;
 
   flutterTts = FlutterTts();
@@ -599,7 +598,7 @@ const preferencesAllowList = <String>{
   "webDictionaryPreloadAll",
   "webDictionaryMaxLive",
   "webDictionaryLemmaService",
-  "webSettingsEditStamps",
+  "webConfigDeviceName",
   "dictionaryPresetRules",
   "dictionaryPresetAutoSwitch",
   "dictionaryPresetLanguage",

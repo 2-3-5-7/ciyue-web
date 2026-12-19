@@ -7,6 +7,7 @@ import "package:ciyue/src/generated/i18n/app_localizations.dart";
 import "package:ciyue/ui/core/settings_group.dart";
 import "package:ciyue/ui/pages/settings/backup/export_dialog.dart";
 import "package:ciyue/ui/pages/settings/backup/export_state.dart";
+import "package:ciyue/ui/pages/settings/backup/web_restore_dialog.dart";
 import "package:file_selector/file_selector.dart";
 import "package:material_ui/material_ui.dart";
 import "package:go_router/go_router.dart";
@@ -93,7 +94,9 @@ class Import extends StatelessWidget {
     return ListTile(
       leading: Icon(Icons.file_download),
       title: Text(AppLocalizations.of(context)!.import),
-      onTap: () => Backup.import(),
+      onTap: () => Backup.import(
+        chooseWebRestore: (removed) => chooseWebRestoreMode(context, removed),
+      ),
     );
   }
 }

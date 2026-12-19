@@ -8,11 +8,10 @@ import "package:ciyue/services/cloud_sync/coordinator.dart";
 import "package:ciyue/services/cloud_sync/dictionary_sync.dart";
 import "package:ciyue/services/cloud_sync/preview_service.dart";
 import "package:ciyue/services/cloud_sync/session_service.dart";
-import "package:ciyue/services/cloud_sync/web_settings_sync.dart";
-import "package:ciyue/services/cloud_sync/web_settings_sync_app.dart";
 import "package:ciyue/src/generated/i18n/app_localizations.dart";
 import "package:ciyue/ui/core/app_dropdown.dart";
 import "package:ciyue/ui/core/settings_group.dart";
+import "package:ciyue/ui/pages/settings/web_config_cloud.dart";
 import "package:dio/dio.dart";
 import "package:file_selector/file_selector.dart" show openFile;
 import "package:flutter_riverpod/flutter_riverpod.dart";
@@ -61,8 +60,6 @@ class _CloudSyncSettingsPageState extends ConsumerState<CloudSyncSettingsPage> {
     _session =
         widget.sessionService ??
         CloudSyncSessionService(
-          webSettingsSource: appWebSettingsSource,
-          webSettingsPreferences: WebSyncPrefs.app(),
           database: mainDatabase,
           configurationStore: CloudSyncConfigurationStore(
             preferences: prefs,
@@ -349,7 +346,6 @@ class _CloudSyncSettingsPageState extends ConsumerState<CloudSyncSettingsPage> {
     // Invalidate Riverpod providers so wordbook/flashcard UIs reload
     // from the database on next build.
     ref.invalidate(wordbookModelProvider);
-    reloadAfterWebSettingsSync(ref);
   }
 
   Future<void> _syncNow() async {
@@ -790,6 +786,9 @@ class _CloudSyncSettingsPageState extends ConsumerState<CloudSyncSettingsPage> {
                     ),
                   ],
                 ),
+                // ciyue-web: copy the web dictionary settings by hand.
+                const SizedBox(height: 16),
+                WebConfigCloudCard(session: _session),
               ] else ...[
                 FilledButton.icon(
                   onPressed: _busy ? null : _previewConnection,

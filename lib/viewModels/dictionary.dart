@@ -1,8 +1,6 @@
 import "dart:async";
 
 import "package:ciyue/core/app_globals.dart";
-import "package:ciyue/repositories/web_dictionary.dart"
-    show onWebSettingsEdited;
 import "package:ciyue/database/app/app.dart";
 import "package:ciyue/repositories/dictionary.dart";
 import "package:ciyue/repositories/hunspell.dart";
@@ -160,8 +158,6 @@ class DictManagerModel extends ChangeNotifier {
     );
     dictManager.dictIds = activeDictIds;
     await dictGroupDao.updateDictIds(dictManager.groupId, activeDictIds);
-    // ciyue-web: presets sync; note when the group changed.
-    onWebSettingsEdited?.call();
 
     state += 1;
     // The enabled set is the lookup set: cached lookups for the words on
@@ -190,8 +186,6 @@ class DictManagerModel extends ChangeNotifier {
 
   Future<void> updateGroupList() async {
     dictManager.groups = await dictGroupDao.getAllGroups();
-    // ciyue-web: presets sync; note when groups changed.
-    onWebSettingsEdited?.call();
 
     state += 1;
     notifyListeners();

@@ -83,7 +83,7 @@ class BackupData {
   final List<PersonalDictionaryBackup> personalDictionaries;
 
   /// ciyue-web: web dictionaries, presets and lemma settings by sync key
-  /// (services/cloud_sync/web_settings_sync.dart). Empty when none.
+  /// (services/cloud_sync/web_settings.dart). Empty when none.
   final Map<String, Map<String, dynamic>> webSettings;
 
   BackupData({

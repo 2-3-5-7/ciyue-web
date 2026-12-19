@@ -183,7 +183,6 @@ class _LemmaServiceDialogState extends State<LemmaServiceDialog> {
       return;
     }
     await prefs.setString(lemmaServicePrefsKey, text);
-    onWebSettingsEdited?.call();
     if (mounted) Navigator.of(context).pop();
   }
 

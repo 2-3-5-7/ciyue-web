@@ -10,8 +10,6 @@ import "package:ciyue/services/cloud_sync/service.dart";
 import "package:ciyue/services/cloud_sync/s3_file_store.dart";
 import "package:ciyue/services/cloud_sync/sftp_file_store.dart";
 import "package:ciyue/services/cloud_sync/sync_models.dart";
-import "package:ciyue/services/cloud_sync/web_settings_sync.dart";
-import "package:ciyue/core/app_globals.dart" show talker;
 import "package:path/path.dart" as p;
 import "package:path_provider/path_provider.dart";
 
@@ -33,16 +31,7 @@ class CloudSyncSessionService {
   final CloudFileStoreFactory fileStoreFactory;
   final AppSupportDirectoryProvider appSupportDirectoryProvider;
 
-  /// ciyue-web: the web dictionaries, presets and lemma settings to sync
-  /// after Ciyue's own data. Null leaves them out.
-  final WebSettingsSource Function()? webSettingsSource;
-
-  /// Where the web settings' edit times are kept.
-  final WebSyncPrefs? webSettingsPreferences;
-
   CloudSyncSessionService({
-    this.webSettingsSource,
-    this.webSettingsPreferences,
     required this.database,
     required this.configurationStore,
     CloudSyncPreviewService? previewService,
@@ -217,6 +206,43 @@ class CloudSyncSessionService {
     }
   }
 
+  /// ciyue-web: runs [action] with the connected cloud folder, for the
+  /// manual copy of the web dictionary settings.
+  Future<T> withConfiguredStore<T>(
+    Future<T> Function(
+      CloudFileStore fileStore,
+      CloudSyncConfiguration configuration,
+    )
+    action,
+  ) async {
+    final configuration = await configurationStore.load();
+    if (!configuration.isConfigured) {
+      throw StateError("Cloud sync has not been connected yet.");
+    }
+    final fileStore = _createFileStore(
+      CloudSyncConnectionSettings(
+        provider: configuration.provider,
+        endpoint: configuration.endpoint,
+        remoteRoot: configuration.remoteRoot,
+        username: configuration.username,
+        password: configuration.password,
+        sftpHostKeyFingerprint: configuration.sftpHostKeyFingerprint,
+        sftpPrivateKey: configuration.sftpPrivateKey,
+        sftpKeyPassphrase: configuration.sftpKeyPassphrase,
+        s3Bucket: configuration.s3Bucket,
+        s3Region: configuration.s3Region,
+        s3AccessKeyId: configuration.s3AccessKeyId,
+        s3SecretAccessKey: configuration.s3SecretAccessKey,
+        s3UsePathStyle: configuration.s3UsePathStyle,
+      ),
+    );
+    try {
+      return await action(fileStore, configuration);
+    } finally {
+      await fileStore.close();
+    }
+  }
+
   Future<void> disconnect() => configurationStore.disconnect();
 
   Future<void> rebindSpace(String newSpaceId) =>
@@ -237,26 +263,7 @@ class CloudSyncSessionService {
       fileStore: fileStore,
       stateStore: fileSyncSnapshotStateStore(appSupport, spaceId),
     );
-    final outcome = await syncService.sync(onApplied: onApplied);
-    final webSource = webSettingsSource;
-    if (webSource != null && outcome.conflicts.isEmpty) {
-      try {
-        final changed = await WebSettingsSync(
-          fileStore: fileStore,
-          remoteRoot: configuration.remoteRoot,
-          deviceId: configuration.deviceId,
-          baseFile: webSettingsSyncBaseFile(appSupport, spaceId),
-          source: webSource(),
-          preferences: webSettingsPreferences,
-        ).sync();
-        if (changed) onApplied?.call();
-      } catch (e) {
-        // Ciyue's own data is already synced; the web settings try again
-        // next time.
-        talker.warning("Web settings sync failed: $e");
-      }
-    }
-    return outcome;
+    return syncService.sync(onApplied: onApplied);
   }
 
   CloudFileStore _createFileStore(CloudSyncConnectionSettings settings) {

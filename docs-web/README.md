@@ -13,7 +13,7 @@
 | [releasing.md](releasing.md) | 打标签自动发 Release | 已配置 |
 | [progress.md](progress.md) | 做到哪了、下一步做什么（换会话时从这里接着做） | 随时更新 |
 | [testing.md](testing.md) | 自动测试覆盖了什么、手工测试用例、只能真机做的检查 | M1 已完成 |
-| [sync.md](sync.md) | 配置随 WebDAV/SFTP/S3 同步 | M4 云同步已完成 |
+| [sync.md](sync.md) | 配置手动上传下载（带版本）、备份文件 | M4 已完成 |
 | [lemma.md](lemma.md) | 词形还原：服务地址、开关、接口约定 | App 这边已完成 |
 | [anki.md](anki.md) | 和 Anki 联动的计划 | M6 计划中 |
 

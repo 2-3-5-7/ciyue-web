@@ -7,7 +7,7 @@ import "package:ciyue/repositories/dictionary_presets.dart";
 import "package:ciyue/repositories/web_dictionary.dart";
 import "package:ciyue/repositories/web_dictionary_defaults.dart";
 import "package:ciyue/services/backup.dart";
-import "package:ciyue/services/cloud_sync/web_settings_sync.dart";
+import "package:ciyue/services/cloud_sync/web_settings.dart";
 import "package:ciyue/services/lemma.dart";
 import "package:drift/drift.dart" show driftRuntimeOptions;
 import "package:drift/native.dart";
@@ -151,6 +151,57 @@ void main() {
       // Restoring twice adds nothing.
       await to.backup(handler).import();
       expect(await to.service.list(), hasLength(21));
+    });
+
+    group("entries the backup lacks", () {
+      late _CapturingBackupFileHandler handler;
+
+      setUp(() async {
+        await addPnlDefaults(from.service, DictGroupDao(from.db));
+        handler = _CapturingBackupFileHandler();
+        await from
+            .backup(handler)
+            .export(autoExport: false, exportFileName: "t");
+        handler.toImport = handler.exported;
+        final pons = parseDictionariezJson(pnlDefaultDictionariesJson)
+            .dictionaries
+            .first;
+        await to.service.create("Mine", pons.config);
+        await to.prefs.set(lemmaServicePrefsKey, suggestedLemmaService);
+      });
+
+      test("restoring exactly deletes them after asking", () async {
+        List<String>? asked;
+        await to
+            .backup(handler)
+            .import(
+              chooseWebRestore: (removed) async {
+                asked = removed;
+                return WebRestoreMode.exact;
+              },
+            );
+        expect(asked, unorderedEquals(["dict:Mine", "setting:lemmaService"]));
+        final names = [for (final d in await to.service.list()) d.name];
+        expect(names, hasLength(21));
+        expect(names, isNot(contains("Mine")));
+        expect(to.prefs.get(lemmaServicePrefsKey), isNull);
+      });
+
+      test("merging keeps them", () async {
+        await to
+            .backup(handler)
+            .import(chooseWebRestore: (_) async => WebRestoreMode.merge);
+        final names = [for (final d in await to.service.list()) d.name];
+        expect(names, hasLength(22));
+        expect(names, contains("Mine"));
+        expect(to.prefs.get(lemmaServicePrefsKey), suggestedLemmaService);
+      });
+
+      test("cancelling changes nothing", () async {
+        await to.backup(handler).import(chooseWebRestore: (_) async => null);
+        final names = [for (final d in await to.service.list()) d.name];
+        expect(names, ["Mine"]);
+      });
     });
 
     test("an old backup without them still reads", () {

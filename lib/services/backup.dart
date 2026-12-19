@@ -1,8 +1,8 @@
 import "dart:convert";
 import "dart:io";
 
-import "package:ciyue/services/cloud_sync/web_settings_sync.dart";
-import "package:ciyue/services/cloud_sync/web_settings_sync_app.dart";
+import "package:ciyue/services/cloud_sync/web_settings.dart";
+import "package:ciyue/services/cloud_sync/web_settings_app.dart";
 import "package:ciyue/core/app_globals.dart";
 import "package:ciyue/core/app_router.dart";
 import "package:ciyue/database/app/app.dart";
@@ -88,6 +88,23 @@ class DefaultBackupFileHandler implements BackupFileHandler {
 /// ciyue-web: called after a backup restored web settings, to show them.
 void Function()? onWebSettingsImported;
 
+/// How the web settings in a backup are restored.
+enum WebRestoreMode {
+  /// Make this device hold exactly what the backup holds: entries the
+  /// backup lacks are deleted, as a cloud sync would after a deletion.
+  exact,
+
+  /// Add what the backup holds and update what has the same name; keep
+  /// everything else.
+  merge,
+}
+
+/// Asks how to restore when restoring exactly would delete [removed]
+/// (sync keys such as `dict:Duden`). Null cancels the whole import.
+typedef WebRestoreChooser = Future<WebRestoreMode?> Function(
+  List<String> removed,
+);
+
 class BackupService {
   final WordbookDao wordbookDao;
   final WordbookTagsDao wordbookTagsDao;
@@ -152,7 +169,7 @@ class BackupService {
         : <FlashcardReviewLog>[];
     final personalDictionaries = await _exportPersonalDictionaries();
     final webSettings =
-        await webSettingsSource?.call().read(const {}) ??
+        await webSettingsSource?.call().read() ??
         const <String, Map<String, dynamic>>{};
 
     if (webSettings.isNotEmpty ||
@@ -201,7 +218,13 @@ class BackupService {
     }
   }
 
-  Future<void> import() async {
+  /// [chooseWebRestore] is asked, before anything changes, whether to
+  /// delete the web settings the backup lacks. Without it, or when nothing
+  /// would be deleted, web settings are restored by [webRestoreMode].
+  Future<void> import({
+    WebRestoreChooser? chooseWebRestore,
+    WebRestoreMode webRestoreMode = WebRestoreMode.exact,
+  }) async {
     final contentString = await fileHandler.readImportFile();
     if (contentString == null) {
       return;
@@ -209,6 +232,19 @@ class BackupService {
 
     final Map<String, dynamic> content = jsonDecode(contentString);
     final backupData = BackupData.fromJson(content);
+
+    final webSource = webSettingsSource?.call();
+    var webMode = webRestoreMode;
+    var removed = const <String>[];
+    if (webSource != null && backupData.webSettings.isNotEmpty) {
+      final local = await webSource.read();
+      removed = webSettingsRemovedBy(backupData.webSettings, local);
+      if (removed.isNotEmpty && chooseWebRestore != null) {
+        final chosen = await chooseWebRestore(removed);
+        if (chosen == null) return;
+        webMode = chosen;
+      }
+    }
 
     final WordbookModel? wordbookModel =
         _wordbookModel ??
@@ -231,11 +267,12 @@ class BackupService {
     await flashcardDao?.addAllCards(backupData.flashcards);
     await flashcardDao?.addAllReviewLogs(backupData.flashcardReviewLogs);
     await _importPersonalDictionaries(backupData.personalDictionaries);
-    final webSource = webSettingsSource;
     if (webSource != null && backupData.webSettings.isNotEmpty) {
-      // Adds what the backup holds and updates what has the same name;
-      // nothing else is removed, as with the word book.
-      await webSource().apply(backupData.webSettings);
+      await webSource.apply({
+        ...backupData.webSettings,
+        if (webMode == WebRestoreMode.exact)
+          for (final key in removed) key: null,
+      });
       onWebSettingsImported?.call();
     }
   }
@@ -386,7 +423,7 @@ class Backup {
     );
   }
 
-  static Future<void> import() async {
+  static Future<void> import({WebRestoreChooser? chooseWebRestore}) async {
     final service = BackupService(
       wordbookDao: wordbookDao,
       wordbookTagsDao: wordbookTagsDao,
@@ -399,6 +436,6 @@ class Backup {
       dictionaryListDao: dictionaryListDao,
       webSettingsSource: appWebSettingsSource,
     );
-    await service.import();
+    await service.import(chooseWebRestore: chooseWebRestore);
   }
 }
