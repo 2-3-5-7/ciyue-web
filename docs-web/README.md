@@ -41,7 +41,7 @@
    - **dictbund-android-run<编号>**：里面是 `app-full-dev-release.apk`，包名带 `.full.dev`，可以和官方 Ciyue 同时装。没有正式签名，用的是调试签名。
    - **dictbund-windows-x64-run<编号>**：解压后运行 `dictbund.exe`，不用安装。
    - **dictbund-linux-x64-run<编号>**：解压后运行 `dictbund`。
-   - `<编号>` 是 Actions 页上这次运行的编号（#12 就是 run12）。程序本身（`ciyue.exe`、App 名称）还叫词悦，等 Zack 定了名字再改。
+   - `<编号>` 是 Actions 页上这次运行的编号（#12 就是 run12）。
 3. 下载需要登录 GitHub；包保留 90 天。
 
 ## 名字
