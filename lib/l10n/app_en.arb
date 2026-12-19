@@ -2070,23 +2070,5 @@
   "webDictLemmaServiceOff": "Off",
   "webDictLemmaServiceHint": "Address with <word>, answering with the base form as plain text. Leave empty to turn it off.",
   "webDictLemmaServiceInvalid": "The address must start with http:// or https:// and contain <word>",
-  "webDictLemmaServiceSuggested": "Use the pnl.dev service",
-  "webDictLemmaTable": "German word list on this device",
-  "webDictLemmaTableDescription": "Finds base forms without the internet. Words it does not know still go to the service above.",
-  "webDictLemmaTableDownload": "Download ({size})",
-  "@webDictLemmaTableDownload": {
-    "placeholders": {
-      "size": {"type": "String"}
-    }
-  },
-  "webDictLemmaTableDownloading": "Downloading… {percent}%",
-  "@webDictLemmaTableDownloading": {
-    "placeholders": {
-      "percent": {"type": "int"}
-    }
-  },
-  "webDictLemmaTableInstalled": "Downloaded",
-  "webDictLemmaTableRemove": "Delete",
-  "webDictLemmaTableFailed": "Download failed",
-  "webDictLemmaTableOn": "Word list on this device"
+  "webDictLemmaServiceSuggested": "Use the pnl.dev service"
 }

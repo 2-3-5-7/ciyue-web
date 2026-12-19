@@ -30,7 +30,7 @@
 
 ## 下一步
 
-M4 云同步部分已做（见下）。接下来：真机测 M3、同步、原形和本机词表。
+M4 云同步部分已做（见下）。接下来：真机测 M3 和同步，App 内置 simplemma 词表。
 macOS 构建在本仓库的 Flutter 工作流里跳过了（`if: false`），因为分叉仓库排不到 macOS 机器，每次都等 15 分钟后失败。
 已知没做的小事：提示词里的 `<language>`、`<sentence>` 目前替换成空字符串。
 
@@ -47,10 +47,6 @@ macOS 构建在本仓库的 Flutter 工作流里跳过了（`if: false`），因
 
 网页词典、预设、原形地址、学习语言随 Ciyue 的 WebDAV/SFTP/S3 同步走，见 [sync.md](sync.md)。本机备份文件还没带上。
 
-## 本机德语词表（2026-12-19 做了）
-
-simplemma 德语词典做成可选下载（2.5 MB），本机先查，查不到再问服务。见 [lemma.md](lemma.md)。
-
 ## 以后（M5）
 
-iOS。（德语词形还原已经做了，见上。）
+跳转服务是 Zack 把 Python 的 simplemma 移植到 JS 跑在 Cloudflare Worker 上。以后可以把德语 simplemma 数据放进 App（可选下载），用 Dart 本地查原形，跳转服务当后备。之前没放进扩展，是担心手机吃不消、扩展本身也受限。
