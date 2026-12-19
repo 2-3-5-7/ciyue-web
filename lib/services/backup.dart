@@ -1,6 +1,8 @@
 import "dart:convert";
 import "dart:io";
 
+import "package:ciyue/services/cloud_sync/web_settings_sync.dart";
+import "package:ciyue/services/cloud_sync/web_settings_sync_app.dart";
 import "package:ciyue/core/app_globals.dart";
 import "package:ciyue/core/app_router.dart";
 import "package:ciyue/database/app/app.dart";
@@ -83,6 +85,9 @@ class DefaultBackupFileHandler implements BackupFileHandler {
   }
 }
 
+/// ciyue-web: called after a backup restored web settings, to show them.
+void Function()? onWebSettingsImported;
+
 class BackupService {
   final WordbookDao wordbookDao;
   final WordbookTagsDao wordbookTagsDao;
@@ -100,6 +105,10 @@ class BackupService {
   final PersonalDictionaryDao? personalDictionaryDao;
   final DictionaryListDao? dictionaryListDao;
 
+  /// ciyue-web: web dictionaries, presets and lemma settings to back up.
+  /// Null leaves them out.
+  final WebSettingsSource Function()? webSettingsSource;
+
   BackupService({
     required this.wordbookDao,
     required this.wordbookTagsDao,
@@ -111,6 +120,7 @@ class BackupService {
     this._wordbookModel,
     this.personalDictionaryDao,
     this.dictionaryListDao,
+    this.webSettingsSource,
   });
 
   Future<void> export({
@@ -141,8 +151,12 @@ class BackupService {
         ? await flashcardDao!.getReviewLogs()
         : <FlashcardReviewLog>[];
     final personalDictionaries = await _exportPersonalDictionaries();
+    final webSettings =
+        await webSettingsSource?.call().read(const {}) ??
+        const <String, Map<String, dynamic>>{};
 
-    if (words.isNotEmpty ||
+    if (webSettings.isNotEmpty ||
+        words.isNotEmpty ||
         history.isNotEmpty ||
         writingCheckHistoryData.isNotEmpty ||
         translateHistoryData.isNotEmpty ||
@@ -157,6 +171,7 @@ class BackupService {
         flashcards: flashcards,
         flashcardReviewLogs: flashcardReviewLogs,
         personalDictionaries: personalDictionaries,
+        webSettings: webSettings,
       );
       final jsonContent = backupData.toJson();
 
@@ -216,6 +231,13 @@ class BackupService {
     await flashcardDao?.addAllCards(backupData.flashcards);
     await flashcardDao?.addAllReviewLogs(backupData.flashcardReviewLogs);
     await _importPersonalDictionaries(backupData.personalDictionaries);
+    final webSource = webSettingsSource;
+    if (webSource != null && backupData.webSettings.isNotEmpty) {
+      // Adds what the backup holds and updates what has the same name;
+      // nothing else is removed, as with the word book.
+      await webSource().apply(backupData.webSettings);
+      onWebSettingsImported?.call();
+    }
   }
 
   /// Reads every personal dictionary (title + articles + headwords) for
@@ -350,6 +372,7 @@ class Backup {
       fileHandler: DefaultBackupFileHandler(),
       personalDictionaryDao: PersonalDictionaryDao(mainDatabase),
       dictionaryListDao: dictionaryListDao,
+      webSettingsSource: appWebSettingsSource,
     );
     await service.export(
       autoExport: autoExport,
@@ -374,6 +397,7 @@ class Backup {
       fileHandler: DefaultBackupFileHandler(),
       personalDictionaryDao: PersonalDictionaryDao(mainDatabase),
       dictionaryListDao: dictionaryListDao,
+      webSettingsSource: appWebSettingsSource,
     );
     await service.import();
   }

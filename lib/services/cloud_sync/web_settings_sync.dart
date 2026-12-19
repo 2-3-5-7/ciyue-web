@@ -29,6 +29,7 @@ import "package:ciyue/repositories/web_dictionary.dart";
 import "package:ciyue/services/cloud_sync/coordinator.dart";
 import "package:ciyue/services/cloud_sync/file_store.dart";
 import "package:ciyue/services/lemma.dart";
+import "package:crypto/crypto.dart";
 import "package:path/path.dart" as p;
 
 const _dictionaryPrefix = "dict:";
@@ -125,14 +126,17 @@ String encodeWebSyncRecords(Map<String, WebSyncRecord> records) => jsonEncode({
 ///
 /// [local] is what this device has now, [base] what the last sync left
 /// here, so a value that differs from [base] was changed on this device
-/// and gets a new record stamped [now]. Everything else takes the newest
-/// record among [base] and [remotes].
+/// and gets a new record, stamped with when it was edited ([editedAt], by
+/// key) or else [now]. Everything else takes the newest record among
+/// [base] and [remotes]. As in most settings sync: for each entry the
+/// latest edit wins, and a deletion is an edit too.
 Map<String, WebSyncRecord> mergeWebSyncRecords({
   required Map<String, Map<String, dynamic>> local,
   required Map<String, WebSyncRecord> base,
   required List<Map<String, WebSyncRecord>> remotes,
   required String deviceId,
   required int now,
+  Map<String, int> editedAt = const {},
 }) {
   final newest = <String, WebSyncRecord>{...base};
   for (final remote in remotes) {
@@ -150,7 +154,12 @@ Map<String, WebSyncRecord> mergeWebSyncRecords({
     final changedHere = !sameWebSyncData(mine, known?.data);
     final latest = newest[key];
     if (changedHere && (mine != null || known != null)) {
-      final record = WebSyncRecord(data: mine, at: now, device: deviceId);
+      final at = editedAt[key] ?? now;
+      final record = WebSyncRecord(
+        data: mine,
+        at: at > now ? now : at,
+        device: deviceId,
+      );
       merged[key] = latest != null && latest.newerThan(record)
           ? latest
           : record;
@@ -159,6 +168,68 @@ Map<String, WebSyncRecord> mergeWebSyncRecords({
     }
   }
   return merged;
+}
+
+/// When each synced value was last edited on this device, kept in the
+/// preferences: by record key, a hash of the value and the time it was
+/// first seen with that value. A deletion is stamped like an edit.
+const webSettingsEditStampsPrefsKey = "webSettingsEditStamps";
+
+class WebEditStamps {
+  final Map<String, ({String hash, int at})> entries;
+
+  const WebEditStamps(this.entries);
+
+  factory WebEditStamps.decode(String? text) {
+    if (text == null || text.isEmpty) return const WebEditStamps({});
+    try {
+      final decoded = jsonDecode(text);
+      if (decoded is! Map) return const WebEditStamps({});
+      return WebEditStamps({
+        for (final entry in decoded.entries)
+          if (entry.value is Map)
+            entry.key.toString(): (
+              hash: (entry.value as Map)["h"]?.toString() ?? "",
+              at: ((entry.value as Map)["at"] as num?)?.toInt() ?? 0,
+            ),
+      });
+    } on FormatException {
+      return const WebEditStamps({});
+    }
+  }
+
+  String encode() => jsonEncode({
+    for (final entry in entries.entries)
+      entry.key: {"h": entry.value.hash, "at": entry.value.at},
+  });
+
+  static String hashOf(Object? data) => data == null
+      ? "-"
+      : sha256
+            .convert(utf8.encode(canonicalWebSyncJson(data)))
+            .toString()
+            .substring(0, 16);
+
+  /// Stamps every value of [local] that changed since the last look with
+  /// [now]; values seen before keep their time.
+  WebEditStamps refreshed(Map<String, Map<String, dynamic>> local, int now) {
+    final next = <String, ({String hash, int at})>{};
+    for (final key in {...entries.keys, ...local.keys}) {
+      final hash = hashOf(local[key]);
+      final known = entries[key];
+      next[key] = known != null && known.hash == hash
+          ? known
+          : (hash: hash, at: now);
+    }
+    return WebEditStamps(next);
+  }
+
+  /// Edit times of the values in [local] that still match their stamp.
+  Map<String, int> editedAt(Map<String, Map<String, dynamic>> local) => {
+    for (final entry in entries.entries)
+      if (entry.value.hash == hashOf(local[entry.key]))
+        entry.key: entry.value.at,
+  };
 }
 
 /// Reads this device's synced settings and writes merged ones back.
@@ -184,12 +255,17 @@ class WebSettingsSync {
   final WebSettingsSource source;
   final int Function() clock;
 
+  /// Where edit times are kept. Without it, edits count from when a sync
+  /// finds them.
+  final WebSyncPrefs? preferences;
+
   WebSettingsSync({
     required this.fileStore,
     required this.remoteRoot,
     required this.deviceId,
     required this.baseFile,
     required this.source,
+    this.preferences,
     int Function()? clock,
   }) : clock = clock ?? (() => DateTime.now().millisecondsSinceEpoch);
 
@@ -222,12 +298,18 @@ class WebSettingsSync {
 
       final base = await _readBase();
       final local = await source.read(base);
+      final now = clock();
+      // Edits the hooks did not see get the time they are found.
+      final stamps = WebEditStamps.decode(
+        preferences?.get(webSettingsEditStampsPrefsKey) as String?,
+      ).refreshed(local, now);
       final merged = mergeWebSyncRecords(
         local: local,
         base: base,
         remotes: remotes,
         deviceId: deviceId,
-        now: clock(),
+        now: now,
+        editedAt: stamps.editedAt(local),
       );
 
       if (ownRemote == null || !_sameRecords(ownRemote, merged)) {
@@ -241,8 +323,25 @@ class WebSettingsSync {
           if (!sameWebSyncData(entry.value.data, local[entry.key]))
             entry.key: entry.value.data,
       };
-      final changed = target.isEmpty ? false : await source.apply(target);
+      _applying = true;
+      final bool changed;
+      try {
+        changed = target.isEmpty ? false : await source.apply(target);
+      } finally {
+        _applying = false;
+      }
       await _writeBase(merged);
+      // What came from elsewhere carries its own edit time, not now.
+      await preferences?.set(
+        webSettingsEditStampsPrefsKey,
+        WebEditStamps({
+          for (final entry in merged.entries)
+            entry.key: (
+              hash: WebEditStamps.hashOf(entry.value.data),
+              at: entry.value.at,
+            ),
+        }).encode(),
+      );
       return changed;
     } finally {
       await temporary.delete(recursive: true);
@@ -271,6 +370,33 @@ class WebSettingsSync {
     final temporary = File("${baseFile.path}.tmp");
     await temporary.writeAsString(encodeWebSyncRecords(records), flush: true);
     await temporary.rename(baseFile.path);
+  }
+}
+
+var _applying = false;
+
+/// Whether a sync is writing settings right now; its writes are not edits.
+bool get webSettingsSyncApplying => _applying;
+
+/// Stamps the edits in [source] now, so a sync later knows when they were
+/// made. Called after the settings change on this device.
+Future<void> stampWebSettingsEdits(
+  WebSettingsSource source,
+  WebSyncPrefs preferences, {
+  int? now,
+}) async {
+  if (_applying) return;
+  final stored = WebEditStamps.decode(
+    preferences.get(webSettingsEditStampsPrefsKey) as String?,
+  );
+  final local = await source.read(const {});
+  final next = stored.refreshed(
+    local,
+    now ?? DateTime.now().millisecondsSinceEpoch,
+  );
+  final text = next.encode();
+  if (text != stored.encode()) {
+    await preferences.set(webSettingsEditStampsPrefsKey, text);
   }
 }
 

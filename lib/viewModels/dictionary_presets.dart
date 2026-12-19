@@ -7,6 +7,7 @@ import "package:ciyue/core/app_globals.dart";
 import "package:ciyue/core/providers.dart";
 import "package:ciyue/repositories/dictionary.dart";
 import "package:ciyue/repositories/dictionary_presets.dart";
+import "package:ciyue/repositories/web_dictionary.dart";
 import "package:flutter/foundation.dart";
 import "package:flutter_riverpod/flutter_riverpod.dart";
 
@@ -65,16 +66,19 @@ class DictionaryPresetsNotifier extends Notifier<DictionaryPresetsState> {
     final rules = {...state.rules, groupId: rule};
     state = state.copyWith(rules: rules);
     await prefs.setString(presetRulesPrefsKey, encodePresetRules(rules));
+    onWebSettingsEdited?.call();
   }
 
   Future<void> setAutoSwitch(bool value) async {
     state = state.copyWith(autoSwitch: value);
     await prefs.setBool(presetAutoSwitchPrefsKey, value);
+    onWebSettingsEdited?.call();
   }
 
   Future<void> setStudyLanguage(String code) async {
     state = state.copyWith(studyLanguage: code);
     await prefs.setString(presetStudyLanguagePrefsKey, code);
+    onWebSettingsEdited?.call();
   }
 
   Future<void> setMaxLiveWebPages(int value) async {

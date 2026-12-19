@@ -45,7 +45,7 @@ macOS 构建在本仓库的 Flutter 工作流里跳过了（`if: false`），因
 
 ## 配置同步（2026-12-19 做了）
 
-网页词典、预设、原形地址、学习语言随 Ciyue 的 WebDAV/SFTP/S3 同步走，见 [sync.md](sync.md)。本机备份文件还没带上。
+网页词典、预设、原形地址、学习语言随 Ciyue 的 WebDAV/SFTP/S3 同步走，每条按最后修改的时间合并；本机备份文件也带上了。见 [sync.md](sync.md)。Zack 说冲突的细节等测到具体问题再说。
 
 ## 以后（M5）
 

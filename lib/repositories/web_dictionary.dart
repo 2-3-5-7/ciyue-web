@@ -646,6 +646,10 @@ Map<String, Object>? _chatExport(WebDictionaryChat? chat) {
 const webDictionariesPrefsKey = "webDictionaries";
 const webDictionaryPreloadAllPrefsKey = "webDictionaryPreloadAll";
 
+/// Called after web dictionary settings change on this device, so the
+/// sync can note when (see services/cloud_sync/web_settings_sync.dart).
+void Function()? onWebSettingsEdited;
+
 /// Web dictionary settings, kept as one JSON object in the app
 /// preferences keyed by dictionary id. Living outside the drift schema
 /// keeps the fork's database identical to upstream's.
@@ -697,12 +701,15 @@ class WebDictionaryStore {
 
   Future<void> remove(int id) => _save(all()..remove(id));
 
-  Future<void> _save(Map<int, WebDictionaryConfig> configs) => _write(
-    jsonEncode({
-      for (final entry in configs.entries)
-        entry.key.toString(): entry.value.toJson(),
-    }),
-  );
+  Future<void> _save(Map<int, WebDictionaryConfig> configs) async {
+    await _write(
+      jsonEncode({
+        for (final entry in configs.entries)
+          entry.key.toString(): entry.value.toJson(),
+      }),
+    );
+    onWebSettingsEdited?.call();
+  }
 }
 
 /// A new key for [WebDictionaryConfig.site].

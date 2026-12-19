@@ -37,8 +37,12 @@ class CloudSyncSessionService {
   /// after Ciyue's own data. Null leaves them out.
   final WebSettingsSource Function()? webSettingsSource;
 
+  /// Where the web settings' edit times are kept.
+  final WebSyncPrefs? webSettingsPreferences;
+
   CloudSyncSessionService({
     this.webSettingsSource,
+    this.webSettingsPreferences,
     required this.database,
     required this.configurationStore,
     CloudSyncPreviewService? previewService,
@@ -243,6 +247,7 @@ class CloudSyncSessionService {
           deviceId: configuration.deviceId,
           baseFile: webSettingsSyncBaseFile(appSupport, spaceId),
           source: webSource(),
+          preferences: webSettingsPreferences,
         ).sync();
         if (changed) onApplied?.call();
       } catch (e) {

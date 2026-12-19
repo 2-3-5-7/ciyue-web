@@ -82,6 +82,10 @@ class BackupData {
   /// every user-authored entry (P1-2).
   final List<PersonalDictionaryBackup> personalDictionaries;
 
+  /// ciyue-web: web dictionaries, presets and lemma settings by sync key
+  /// (services/cloud_sync/web_settings_sync.dart). Empty when none.
+  final Map<String, Map<String, dynamic>> webSettings;
+
   BackupData({
     required this.version,
     required this.wordbookWords,
@@ -92,6 +96,7 @@ class BackupData {
     this.flashcards = const [],
     this.flashcardReviewLogs = const [],
     this.personalDictionaries = const [],
+    this.webSettings = const {},
   });
 
   factory BackupData.fromJson(Map<String, dynamic> json) {
@@ -140,6 +145,13 @@ class BackupData {
               )
               .toList() ??
           [],
+      webSettings: {
+        for (final entry
+            in ((json["ciyueWeb"] as Map?)?["settings"] as Map? ?? const {})
+                .entries)
+          if (entry.value is Map)
+            entry.key.toString(): (entry.value as Map).cast<String, dynamic>(),
+      },
     );
   }
 
@@ -160,6 +172,8 @@ class BackupData {
       "personalDictionaries": personalDictionaries
           .map((e) => e.toJson())
           .toList(),
+      if (webSettings.isNotEmpty)
+        "ciyueWeb": {"version": 1, "settings": webSettings},
     });
   }
 }

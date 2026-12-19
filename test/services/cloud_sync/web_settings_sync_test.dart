@@ -90,6 +90,27 @@ void main() {
       expect(merged["dict:A"]!.deleted, isTrue);
     });
 
+    test("a change here keeps the time it was made", () {
+      final merged = mergeWebSyncRecords(
+        local: {
+          "dict:A": {"url": "mine"},
+        },
+        base: {
+          "dict:A": _record({"url": "old"}, 1, "b"),
+        },
+        remotes: [
+          {
+            "dict:A": _record({"url": "theirs"}, 30, "c"),
+          },
+        ],
+        deviceId: "a",
+        now: 50,
+        editedAt: {"dict:A": 20},
+      );
+      // Edited at 20 here, at 30 there: theirs is the later edit.
+      expect(merged["dict:A"]!.data, {"url": "theirs"});
+    });
+
     test("key order does not count as a change", () {
       final merged = mergeWebSyncRecords(
         local: {
@@ -188,6 +209,33 @@ void main() {
       expect(onA["DWDS (DE-DE)"]!.config.lemma, isFalse);
     });
 
+    test("the later edit wins, not the later sync", () async {
+      await addPnlDefaults(a.service, DictGroupDao(a.db));
+      await a.sync(at: 100);
+      await b.sync(at: 110);
+      Future<void> setCss(_Device device, String css) async {
+        final dwds = (await device.service.list()).firstWhere(
+          (d) => d.name == "DWDS (DE-DE)",
+        );
+        await device.store.put(dwds.id, dwds.config.copyWith(css: css));
+      }
+
+      await setCss(b, "/* b */");
+      await b.stamp(200);
+      await setCss(a, "/* a */");
+      await a.stamp(300);
+      // a edited last but syncs first; b syncs after it.
+      await a.sync(at: 400);
+      await b.sync(at: 500);
+      await a.sync(at: 600);
+      for (final device in [a, b]) {
+        final dwds = (await device.service.list()).firstWhere(
+          (d) => d.name == "DWDS (DE-DE)",
+        );
+        expect(dwds.config.css, "/* a */", reason: device.id);
+      }
+    });
+
     test("both devices adding the built-ins do not duplicate them", () async {
       await addPnlDefaults(a.service, DictGroupDao(a.db));
       await addPnlDefaults(b.service, DictGroupDao(b.db));
@@ -238,7 +286,19 @@ class _Device {
 
   WebDictionaryService get service => WebDictionaryService(db, store);
 
-  Future<bool> sync() => WebSettingsSync(
+  /// Notes edits at [time], as the app does after each change.
+  Future<void> stamp(int time) => stampWebSettingsEdits(
+    AppWebSettingsSource(
+      db: db,
+      store: store,
+      preferences: prefs,
+      currentGroupId: () => -1,
+    ),
+    prefs,
+    now: time,
+  );
+
+  Future<bool> sync({int? at}) => WebSettingsSync(
     fileStore: cloud,
     remoteRoot: "/ciyue",
     deviceId: id,
@@ -249,7 +309,8 @@ class _Device {
       preferences: prefs,
       currentGroupId: () => -1,
     ),
-    clock: () => _clock += 10,
+    preferences: prefs,
+    clock: () => at ?? (_clock += 10),
   ).sync();
 }
 

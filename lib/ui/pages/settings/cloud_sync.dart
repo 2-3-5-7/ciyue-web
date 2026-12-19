@@ -8,6 +8,7 @@ import "package:ciyue/services/cloud_sync/coordinator.dart";
 import "package:ciyue/services/cloud_sync/dictionary_sync.dart";
 import "package:ciyue/services/cloud_sync/preview_service.dart";
 import "package:ciyue/services/cloud_sync/session_service.dart";
+import "package:ciyue/services/cloud_sync/web_settings_sync.dart";
 import "package:ciyue/services/cloud_sync/web_settings_sync_app.dart";
 import "package:ciyue/src/generated/i18n/app_localizations.dart";
 import "package:ciyue/ui/core/app_dropdown.dart";
@@ -61,6 +62,7 @@ class _CloudSyncSettingsPageState extends ConsumerState<CloudSyncSettingsPage> {
         widget.sessionService ??
         CloudSyncSessionService(
           webSettingsSource: appWebSettingsSource,
+          webSettingsPreferences: WebSyncPrefs.app(),
           database: mainDatabase,
           configurationStore: CloudSyncConfigurationStore(
             preferences: prefs,
