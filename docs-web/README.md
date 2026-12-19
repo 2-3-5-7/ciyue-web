@@ -50,5 +50,5 @@ App 叫 **DictBund**（Dict + 德语 Bund，“词典联盟”），Zack 2026-12
 
 没改的：安卓包名 `org.eu.mumulhl.ciyue.full.dev` 和 Linux 的应用 ID（改了会被当成另一个 App，已装的数据和设置跟不过来）；仓库名；代码里的包名 `ciyue`；上游的 deb、rpm、AppImage、Flatpak 打包脚本（本仓库不打这些包）。关于页写着“DictBund 基于 Ciyue（词悦）”，原 MIT 许可（LICENSE）保留。
 
-图标是一摞书加一朵花（简化版左右翻转，往右上走），安卓启动时也显示它（白底，不额外停留），桌面没有启动页；关于页顶上是精致版。源图和生成脚本在 `tools/branding/`。
+图标是一摞书加一朵花（`icon-final.png`，原样不翻转），安卓启动时也显示它（白底，不额外停留），桌面没有启动页；关于页顶上是精致版。源图和生成脚本在 `tools/branding/`。
 
