@@ -303,7 +303,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: ${{ inputs.artifact_name }}-unsigned-app
-          path: build/windows/x64/runner/Release/ciyue.exe
+          path: build/windows/x64/runner/Release/dictbund.exe
           if-no-files-found: error
           retention-days: 1
 
@@ -331,22 +331,22 @@ jobs:
           if (-not (Test-Path $signedRoot)) {
             throw "SignPath did not return a signed app artifact directory"
           }
-          $signed = Get-ChildItem -Path $signedRoot -Filter "ciyue.exe" -File -Recurse |
+          $signed = Get-ChildItem -Path $signedRoot -Filter "dictbund.exe" -File -Recurse |
             Select-Object -First 1
           if (-not $signed) {
-            throw "SignPath did not return ciyue.exe"
+            throw "SignPath did not return dictbund.exe"
           }
 
           $signature = Get-AuthenticodeSignature -FilePath $signed.FullName
           if (-not $signature.SignerCertificate) {
-            throw "Signed ciyue.exe has no SignerCertificate (Status: $($signature.Status), Message: $($signature.StatusMessage))"
+            throw "Signed dictbund.exe has no SignerCertificate (Status: $($signature.Status), Message: $($signature.StatusMessage))"
           }
           if ($env:SIGNPATH_SIGNING_POLICY -eq "release-signing" -and $signature.Status -ne "Valid") {
-            throw "Signed ciyue.exe failed release signature validation (Status: $($signature.Status), Message: $($signature.StatusMessage))"
+            throw "Signed dictbund.exe failed release signature validation (Status: $($signature.Status), Message: $($signature.StatusMessage))"
           }
 
-          Copy-Item -Path $signed.FullName -Destination "build/windows/x64/runner/Release/ciyue.exe" -Force
-          Write-Host "Installed signed ciyue.exe (Status: $($signature.Status), Signer: $($signature.SignerCertificate.Subject))"
+          Copy-Item -Path $signed.FullName -Destination "build/windows/x64/runner/Release/dictbund.exe" -Force
+          Write-Host "Installed signed dictbund.exe (Status: $($signature.Status), Signer: $($signature.SignerCertificate.Subject))"
 
       - name: Upload runtime bundle
         if: ${{ !inputs.package_release_artifacts }}

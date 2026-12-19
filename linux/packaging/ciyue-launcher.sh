@@ -47,4 +47,4 @@ fi
 # The plugin runs during plugin registration, before any WebProcess is spawned,
 # so it still reaches the process that reads the variable.
 
-exec "$HERE/ciyue.bin" "$@"
+exec "$HERE/dictbund.bin" "$@"

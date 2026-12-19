@@ -29,6 +29,8 @@ class LookupExclusionService {
   /// inside Ciyue are not foreign text, so the bubble watcher skips them.
   static bool isOwnApp(String? appId) {
     if (appId == null || appId.isEmpty) return false;
-    return appId.toLowerCase().contains("ciyue");
+    final id = appId.toLowerCase();
+    // ciyue-web: the app is called DictBund (dictbund.exe).
+    return id.contains("ciyue") || id.contains("dictbund");
   }
 }

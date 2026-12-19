@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
-Name=Ciyue
-Exec=ciyue %U
+Name=DictBund
+Exec=dictbund %U
 MimeType=x-scheme-handler/ciyue;
 Icon=ciyue
 Categories=Education;Languages;

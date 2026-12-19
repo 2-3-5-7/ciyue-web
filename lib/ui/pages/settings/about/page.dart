@@ -3,6 +3,7 @@ import "package:ciyue/ui/core/settings_group.dart";
 import "package:material_ui/material_ui.dart";
 
 import "about_tile.dart";
+import "based_on_ciyue_tile.dart";
 import "changelog_tile.dart";
 import "discord_tile.dart";
 import "documentation_tile.dart";
@@ -45,6 +46,8 @@ class AboutSettingsPage extends StatelessWidget {
               SizedBox(height: 16),
               SettingsGroupCard(
                 children: [
+                  // ciyue-web: say what the app is built on.
+                  BasedOnCiyueTile(),
                   TermsOfServicePageListTile(),
                   PrivacyPolicyPageListTile(),
                   ChangelogPageListTile(),

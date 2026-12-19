@@ -69,6 +69,8 @@ void main() {
       expect(LookupExclusionService.isOwnApp("Ciyue"), isTrue);
       expect(LookupExclusionService.isOwnApp("com.mumulhl.ciyue"), isTrue);
       expect(LookupExclusionService.isOwnApp("org.ciyue.Ciyue"), isTrue);
+      expect(LookupExclusionService.isOwnApp("dictbund.exe"), isTrue);
+      expect(LookupExclusionService.isOwnApp("DictBund"), isTrue);
     });
 
     test("rejects other apps and unknown ids", () {

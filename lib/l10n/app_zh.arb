@@ -1876,5 +1876,6 @@
   "webConfigFailed": "失败：{error}",
   "webConfigOverwrite": "覆盖",
   "webConfigDeviceName": "本机名称",
-  "webConfigDeviceNameHint": "只用来在上传的版本旁边显示，不做别的"
+  "webConfigDeviceNameHint": "只用来在上传的版本旁边显示，不做别的",
+  "aboutBasedOnCiyue": "DictBund 基于 Ciyue（词悦）"
 }

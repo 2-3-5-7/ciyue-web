@@ -2137,5 +2137,6 @@
   },
   "webConfigOverwrite": "Overwrite",
   "webConfigDeviceName": "This device's name",
-  "webConfigDeviceNameHint": "Shown with this device's uploads, nothing else"
+  "webConfigDeviceNameHint": "Shown with this device's uploads, nothing else",
+  "aboutBasedOnCiyue": "DictBund is based on Ciyue (词悦)"
 }

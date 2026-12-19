@@ -88,7 +88,7 @@ android {
             resValue(
                 type = "string",
                 name = "appName",
-                value = "Ciyue Dev")
+                value = "DictBund Dev")
             applicationIdSuffix = ".dev"
         }
 

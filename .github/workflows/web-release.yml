@@ -20,7 +20,7 @@ jobs:
       flutter_version: 3.50.3
       workflow_profile: ci
       build_mode: ci_full_dev
-      artifact_name: ciyue-web-android
+      artifact_name: dictbund-android
       signing_required: false
       include_metadata_defines: true
       include_dev_define: true
@@ -30,7 +30,7 @@ jobs:
     with:
       flutter_version: 3.50.3
       workflow_profile: ci
-      artifact_name: ciyue-web-windows-x64
+      artifact_name: dictbund-windows-x64
       include_metadata_defines: true
       include_dev_define: true
       package_release_artifacts: false
@@ -40,7 +40,7 @@ jobs:
     with:
       flutter_version: 3.50.3
       workflow_profile: ci
-      artifact_name: ciyue-web-linux-x64
+      artifact_name: dictbund-linux-x64
       include_metadata_defines: true
       include_dev_define: true
 
@@ -56,13 +56,13 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p release
-          # web-v0.2.0 -> ciyue-web-windows-x64-0.2.0.zip
+          # web-v0.2.0 -> dictbund-windows-x64-0.2.0.zip
           version="${GITHUB_REF_NAME#web-v}"
-          find artifacts/ciyue-web-android -name '*.apk' -exec cp {} "release/ciyue-web-android-${version}.apk" \;
-          (cd artifacts/ciyue-web-windows-x64 && zip -qr "../../release/ciyue-web-windows-x64-${version}.zip" .)
-          # Artifacts drop the executable bit.
-          chmod +x artifacts/ciyue-web-linux-x64/ciyue
-          (cd artifacts/ciyue-web-linux-x64 && tar -czf "../../release/ciyue-web-linux-x64-${version}.tar.gz" .)
+          find artifacts/dictbund-android -name '*.apk' -exec cp {} "release/dictbund-android-${version}.apk" \;
+          (cd artifacts/dictbund-windows-x64 && zip -qr "../../release/dictbund-windows-x64-${version}.zip" .)
+          # Artifacts drop the executable bit: the launcher and the program.
+          chmod +x artifacts/dictbund-linux-x64/dictbund artifacts/dictbund-linux-x64/dictbund.bin
+          (cd artifacts/dictbund-linux-x64 && tar -czf "../../release/dictbund-linux-x64-${version}.tar.gz" .)
           ls -l release
           test "$(ls release | wc -l)" -eq 3
 
@@ -79,6 +79,6 @@ jobs:
           fi
           gh release create "$GITHUB_REF_NAME" release/* \
             --repo "$GITHUB_REPOSITORY" \
-            --title "Ciyue Web ${GITHUB_REF_NAME#web-}" \
+            --title "DictBund ${GITHUB_REF_NAME#web-}" \
             --generate-notes \
             "${prerelease[@]}"

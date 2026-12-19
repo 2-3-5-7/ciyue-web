@@ -449,7 +449,7 @@ class _CiyueState extends State<Ciyue> with WidgetsBindingObserver {
       top: false,
       bottom: false,
       child: MaterialApp.router(
-        title: "Ciyue",
+        title: "DictBund",
         theme: buildTheme(lightColorScheme, isDark: false),
         darkTheme: buildTheme(darkScheme, isDark: true),
         themeMode: settings.themeMode,

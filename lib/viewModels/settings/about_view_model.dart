@@ -79,5 +79,8 @@ class AboutViewModel extends ChangeNotifier {
   }
 
   String get applicationName => packageInfo.appName;
-  String get applicationLegalese => "\u{a9} 2024-2025 Mumulhl and contributors";
+  // ciyue-web: DictBund is a fork of Ciyue; its MIT notice stays.
+  String get applicationLegalese =>
+      "DictBund is based on Ciyue (词悦), MIT License.\n"
+      "\u{a9} 2024-2025 Mumulhl and contributors";
 }

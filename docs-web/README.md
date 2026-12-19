@@ -1,4 +1,4 @@
-# 网页词典（ciyue-web 分支）
+# 网页词典（ciyue-web 分支，App 名 DictBund）
 
 这一组文档（放在 `docs-web/`，不放 `docs/`，免得触发上游的文档网站部署）讲 ciyue-web 在 Ciyue 之上加的“网页词典”：把在线词典网页当成一本词典，和本地 MDict/StarDict 词典一起查。
 
@@ -38,8 +38,15 @@
 
 1. 打开仓库的 Actions 页面，点最新一次成功的 “Flutter” 运行。
 2. 页面底部 Artifacts 里：
-   - **ciyue-web-android-run<编号>**：里面是 `app-full-dev-release.apk`，包名带 `.full.dev`，可以和官方 Ciyue 同时装。没有正式签名，用的是调试签名。
-   - **ciyue-web-windows-x64-run<编号>**：解压后运行 `ciyue.exe`，不用安装。
-   - **ciyue-web-linux-x64-run<编号>**：解压后运行 `ciyue`。
+   - **dictbund-android-run<编号>**：里面是 `app-full-dev-release.apk`，包名带 `.full.dev`，可以和官方 Ciyue 同时装。没有正式签名，用的是调试签名。
+   - **dictbund-windows-x64-run<编号>**：解压后运行 `dictbund.exe`，不用安装。
+   - **dictbund-linux-x64-run<编号>**：解压后运行 `dictbund`。
    - `<编号>` 是 Actions 页上这次运行的编号（#12 就是 run12）。程序本身（`ciyue.exe`、App 名称）还叫词悦，等 Zack 定了名字再改。
 3. 下载需要登录 GitHub；包保留 90 天。
+
+## 名字
+
+App 叫 **DictBund**（Dict + 德语 Bund，“词典联盟”），Zack 2026-12-19 定的。改了的地方：窗口标题、Windows 的 `dictbund.exe` 和文件信息、Linux 的程序名 `dictbund`（启动脚本 + `dictbund.bin`）、桌面图标名、安卓 App 名、下载文件名。
+
+没改的：安卓包名 `org.eu.mumulhl.ciyue.full.dev` 和 Linux 的应用 ID（改了会被当成另一个 App，已装的数据和设置跟不过来）；仓库名；代码里的包名 `ciyue`；上游的 deb、rpm、AppImage、Flatpak 打包脚本（本仓库不打这些包）。关于页写着“DictBund 基于 Ciyue（词悦）”，原 MIT 许可（LICENSE）保留。
+

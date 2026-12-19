@@ -161,10 +161,10 @@ jobs:
           fi
 
           bundle_binary=$(find build/linux/x64 -type f \
-            -path '*/release/bundle/ciyue' -print -quit)
+            -path '*/release/bundle/dictbund' -print -quit)
           if [[ -z "$bundle_binary" ]]; then
             echo "Could not locate the Flutter Linux release bundle" >&2
-            find build/linux/x64 -maxdepth 6 -type f -name ciyue -print >&2
+            find build/linux/x64 -maxdepth 6 -type f -name dictbund -print >&2
             exit 1
           fi
 
@@ -201,10 +201,10 @@ jobs:
             --bundle "$BUNDLE_DIR" \
             --search /usr/lib
 
-          patchelf --force-rpath --set-rpath '$ORIGIN/lib' "$BUNDLE_DIR/ciyue"
-          mv "$BUNDLE_DIR/ciyue" "$BUNDLE_DIR/ciyue.bin"
-          cp linux/packaging/ciyue-launcher.sh "$BUNDLE_DIR/ciyue"
-          chmod +x "$BUNDLE_DIR/ciyue"
+          patchelf --force-rpath --set-rpath '$ORIGIN/lib' "$BUNDLE_DIR/dictbund"
+          mv "$BUNDLE_DIR/dictbund" "$BUNDLE_DIR/dictbund.bin"
+          cp linux/packaging/ciyue-launcher.sh "$BUNDLE_DIR/dictbund"
+          chmod +x "$BUNDLE_DIR/dictbund"
 
       - name: Verify Linux bundle dependencies
         shell: bash
