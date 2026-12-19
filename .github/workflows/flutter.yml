@@ -80,7 +80,8 @@ jobs:
       flutter_version: 3.50.3
       workflow_profile: ci
       build_mode: ci_full_dev
-      artifact_name: Apk
+      # ciyue-web: name downloads after the app, with the run number.
+      artifact_name: ciyue-web-android-run${{ github.run_number }}
       enable_build_cache: true
       enable_gradle_cache: true
       signing_required: false
@@ -92,7 +93,7 @@ jobs:
     with:
       flutter_version: 3.50.3
       workflow_profile: ci
-      artifact_name: Windows
+      artifact_name: ciyue-web-windows-x64-run${{ github.run_number }}
       enable_build_cache: true
       include_metadata_defines: true
       include_dev_define: true
@@ -103,7 +104,7 @@ jobs:
     with:
       flutter_version: 3.50.3
       workflow_profile: ci
-      artifact_name: Linux
+      artifact_name: ciyue-web-linux-x64-run${{ github.run_number }}
       include_metadata_defines: true
       include_dev_define: true
 

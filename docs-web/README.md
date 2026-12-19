@@ -38,6 +38,8 @@
 
 1. 打开仓库的 Actions 页面，点最新一次成功的 “Flutter” 运行。
 2. 页面底部 Artifacts 里：
-   - **Apk**：`app-full-dev-release.apk`，包名带 `.full.dev`，可以和官方 Ciyue 同时装。没有正式签名，用的是调试签名。
-   - **Windows**：解压后运行 `ciyue.exe`，不用安装。
+   - **ciyue-web-android-run<编号>**：里面是 `app-full-dev-release.apk`，包名带 `.full.dev`，可以和官方 Ciyue 同时装。没有正式签名，用的是调试签名。
+   - **ciyue-web-windows-x64-run<编号>**：解压后运行 `ciyue.exe`，不用安装。
+   - **ciyue-web-linux-x64-run<编号>**：解压后运行 `ciyue`。
+   - `<编号>` 是 Actions 页上这次运行的编号（#12 就是 run12）。程序本身（`ciyue.exe`、App 名称）还叫词悦，等 Zack 定了名字再改。
 3. 下载需要登录 GitHub；包保留 90 天。
