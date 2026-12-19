@@ -147,6 +147,8 @@ flutter:
     # `ImageAsset.fromAsset`, which resolves to
     # `<executable>/data/flutter_assets/<name>` (see `initTrayMenu`).
     - assets/icon.png
+    # ciyue-web: the DictBund picture on the About page.
+    - assets/about.webp
     - assets/wechat_pay.webp
     - assets/third_party/darkreader/darkreader.js
     - assets/web/
@@ -184,10 +186,10 @@ flutter_launcher_icons:
   android: "launcher_icon"
   image_path: "assets/icon.png"
   min_sdk_android: 19 # android min sdk min:16, default 21
-  adaptive_icon_background: "#3D7DE8"
+  adaptive_icon_background: "#FFFFFF"
   adaptive_icon_foreground: "assets/ic_launcher_foreground.png"
   adaptive_icon_monochrome: "assets/ic_launcher_monochrome.png"
-  adaptive_icon_foreground_inset: 10
+  adaptive_icon_foreground_inset: 0
 
   windows:
     generate: true

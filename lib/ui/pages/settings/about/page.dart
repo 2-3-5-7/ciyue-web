@@ -2,6 +2,7 @@ import "package:ciyue/src/generated/i18n/app_localizations.dart";
 import "package:ciyue/ui/core/settings_group.dart";
 import "package:material_ui/material_ui.dart";
 
+import "about_header.dart";
 import "about_tile.dart";
 import "based_on_ciyue_tile.dart";
 import "changelog_tile.dart";
@@ -33,6 +34,9 @@ class AboutSettingsPage extends StatelessWidget {
               bottom: 12 + MediaQuery.viewPaddingOf(context).bottom,
             ),
             children: const [
+              // ciyue-web: the DictBund picture.
+              AboutHeader(),
+              SizedBox(height: 8),
               SettingsGroupCard(
                 children: [
                   DocumentationTile(),

@@ -12,6 +12,7 @@
         android:fullBackupContent="@xml/backup_rules"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/launcher_icon"
+        android:roundIcon="@mipmap/launcher_icon_round"
         android:label="@string/app_name"
         android:usesCleartextTraffic="true"
         tools:targetApi="33">

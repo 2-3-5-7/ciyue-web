@@ -3,4 +3,8 @@
     <item>
         <bitmap android:gravity="fill" android:src="@drawable/background"/>
     </item>
+    <!-- ciyue-web: the DictBund icon while the app starts. -->
+    <item>
+        <bitmap android:gravity="center" android:src="@drawable/splash_icon"/>
+    </item>
 </layer-list>
