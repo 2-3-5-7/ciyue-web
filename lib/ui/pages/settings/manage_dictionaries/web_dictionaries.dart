@@ -10,6 +10,7 @@ import "package:ciyue/repositories/web_dictionary.dart";
 import "package:ciyue/repositories/web_dictionary_defaults.dart";
 import "package:ciyue/services/ai.dart";
 import "package:ciyue/services/lemma.dart";
+import "package:ciyue/services/lemma_table.dart";
 import "package:ciyue/services/toast.dart";
 import "package:ciyue/src/generated/i18n/app_localizations.dart";
 import "package:ciyue/ui/core/word_display/web_dictionary_view.dart";
@@ -119,9 +120,7 @@ Future<void> showWebDictionaryMenu(BuildContext context) {
                 leading: const Icon(Icons.spellcheck_rounded),
                 title: Text(l10n.webDictLemmaService),
                 subtitle: Text(
-                  lemmaService.enabled
-                      ? prefs.getString(lemmaServicePrefsKey) ?? ""
-                      : l10n.webDictLemmaServiceOff,
+                  _lemmaSummary(l10n),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -215,6 +214,8 @@ class _LemmaServiceDialogState extends State<LemmaServiceDialog> {
                   setState(() => _address.text = suggestedLemmaService),
               child: Text(l10n.webDictLemmaServiceSuggested),
             ),
+            const Divider(height: 24),
+            const LemmaTableSection(),
           ],
         ),
       ),
@@ -224,6 +225,116 @@ class _LemmaServiceDialogState extends State<LemmaServiceDialog> {
           child: Text(l10n.cancel),
         ),
         FilledButton(onPressed: _save, child: Text(l10n.save)),
+      ],
+    );
+  }
+}
+
+/// What finds base forms now: the word list, the service, both or neither.
+String _lemmaSummary(AppLocalizations l10n) {
+  final address = prefs.getString(lemmaServicePrefsKey) ?? "";
+  final parts = [
+    if (localLemmaTable.installed) l10n.webDictLemmaTableOn,
+    if (isValidLemmaService(address)) address,
+  ];
+  return parts.isEmpty ? l10n.webDictLemmaServiceOff : parts.join(" · ");
+}
+
+/// Download or delete the German word list that finds base forms on the
+/// device.
+class LemmaTableSection extends StatefulWidget {
+  const LemmaTableSection({super.key});
+
+  @override
+  State<LemmaTableSection> createState() => _LemmaTableSectionState();
+}
+
+class _LemmaTableSectionState extends State<LemmaTableSection> {
+  int? _received;
+  var _failed = false;
+
+  bool get _busy => _received != null;
+
+  Future<void> _download() async {
+    final directory = localLemmaTable.directory;
+    if (directory == null || _busy) return;
+    setState(() {
+      _received = 0;
+      _failed = false;
+    });
+    try {
+      await installLemmaTable(
+        directory,
+        onProgress: (received) {
+          if (mounted) setState(() => _received = received);
+        },
+      );
+      localLemmaTable.reload();
+    } catch (e, stackTrace) {
+      talker.error("Failed to download the lemma list", e, stackTrace);
+      _failed = true;
+    }
+    if (mounted) setState(() => _received = null);
+  }
+
+  Future<void> _remove() async {
+    final directory = localLemmaTable.directory;
+    if (directory == null) return;
+    localLemmaTable.reload();
+    await removeLemmaTable(directory);
+    localLemmaTable.reload();
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final installed = localLemmaTable.installed;
+    final sizeMb = (lemmaTableDownloadBytes / 1024 / 1024).toStringAsFixed(1);
+    final Widget action;
+    if (_busy) {
+      final percent = (_received! * 100 ~/ lemmaTableDownloadBytes).clamp(
+        0,
+        100,
+      );
+      action = Text(l10n.webDictLemmaTableDownloading(percent));
+    } else if (installed) {
+      action = Row(
+        children: [
+          Text(l10n.webDictLemmaTableInstalled),
+          const Spacer(),
+          TextButton(
+            key: const ValueKey("webDictLemmaTableRemove"),
+            onPressed: _remove,
+            child: Text(l10n.webDictLemmaTableRemove),
+          ),
+        ],
+      );
+    } else {
+      action = FilledButton.tonal(
+        key: const ValueKey("webDictLemmaTableDownload"),
+        onPressed: localLemmaTable.directory == null ? null : _download,
+        child: Text(l10n.webDictLemmaTableDownload("$sizeMb MB")),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(l10n.webDictLemmaTable, style: theme.textTheme.titleSmall),
+        const SizedBox(height: 4),
+        Text(
+          l10n.webDictLemmaTableDescription,
+          style: theme.textTheme.bodySmall,
+        ),
+        const SizedBox(height: 8),
+        action,
+        if (_failed)
+          Text(
+            l10n.webDictLemmaTableFailed,
+            style: TextStyle(color: theme.colorScheme.error),
+          ),
       ],
     );
   }

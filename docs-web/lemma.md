@@ -29,6 +29,17 @@ Access-Control-Allow-Origin: *
 - `lib/ui/core/word_display/web_dictionary_view.dart`：先拿原形再填网址，原形提示条和“换回原词”按钮。
 - 测试：`test/services/lemma_test.dart`。
 
-## 以后：App 内置词表
+## 本机德语词表（可选下载）
 
-跳转服务是 Zack 把 Python 的 simplemma 移植到 JS。下一步打算把 simplemma 的德语数据转成 App 能读的文件，做成可选下载：下载了就在本机查原形（离线、更快），没下载或本机查不到时再问服务。还没开始做。
+同一个对话框下面有“本机德语词表”，点“下载（2.5 MB）”。
+
+- 词表是 simplemma 2.0.0 的德语词典，约 85 万个词形，从本仓库的 `data/lemma/de.tsv.xz` 下载（GitHub 的 raw 地址），App 用写死的 SHA-256 校验，对不上就不装。来源和许可见 `data/lemma/README.md`。
+- 解压后约 22 MB 存在本机，查词时直接在文件里二分查找，不整个读进内存，手机也吃得消。
+- 查原形的顺序：先查本机词表（和 simplemma 一样，先按原样查，再换大小写查一次）；词表里没有的词再问上面的服务；都没有就按原词查。
+- 只下了词表、没填服务地址也能用：完全离线。
+- 不想要了可以点“删除”。
+- 词表只做 simplemma 的“查词典”这一步；它的规则和拆复合词那几步还在服务那边，所以词表查不到的词交给服务。
+
+重新生成词表：`python3 -m pip install simplemma==2.0.0`，再 `python3 -I tools/build_lemma_table.py data/lemma/de.tsv.xz`，然后把输出的 sha256 和文件大小填进 `lib/services/lemma_table.dart`。
+
+代码：`lib/services/lemma_table.dart`（下载、校验、查找），`lib/services/lemma.dart` 里的 `LocalLemmaTable`。测试：`test/services/lemma_table_test.dart`，其中一组直接解压仓库里的真词表，查 Häuser、ging、Kinder、besser。

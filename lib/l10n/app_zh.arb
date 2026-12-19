@@ -1850,5 +1850,13 @@
   "webDictLemmaServiceOff": "关",
   "webDictLemmaServiceHint": "带 <word> 的地址，返回纯文本的原形。留空就是关掉。",
   "webDictLemmaServiceInvalid": "地址要以 http:// 或 https:// 开头，并且含 <word>",
-  "webDictLemmaServiceSuggested": "用 pnl.dev 上的服务"
+  "webDictLemmaServiceSuggested": "用 pnl.dev 上的服务",
+  "webDictLemmaTable": "本机德语词表",
+  "webDictLemmaTableDescription": "不联网也能查原形。词表里没有的词，再去问上面的服务。",
+  "webDictLemmaTableDownload": "下载（{size}）",
+  "webDictLemmaTableDownloading": "正在下载… {percent}%",
+  "webDictLemmaTableInstalled": "已下载",
+  "webDictLemmaTableRemove": "删除",
+  "webDictLemmaTableFailed": "下载失败",
+  "webDictLemmaTableOn": "本机词表"
 }
