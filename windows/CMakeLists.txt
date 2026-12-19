@@ -64,7 +64,11 @@ include(flutter/generated_plugins.cmake)
 set(BUILD_BUNDLE_DIR "$<TARGET_FILE_DIR:${BINARY_NAME}>")
 # Make the "install" step default, as it's required to run.
 set(CMAKE_VS_INCLUDE_INSTALL_TO_DEFAULT_BUILD 1)
-if(CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT)
+# ciyue-web: a cached build from before the rename keeps the prefix
+# "$<TARGET_FILE_DIR:ciyue>", a target that no longer exists; reset it.
+if(CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT OR
+   (CMAKE_INSTALL_PREFIX MATCHES "TARGET_FILE_DIR:" AND
+    NOT CMAKE_INSTALL_PREFIX STREQUAL BUILD_BUNDLE_DIR))
   set(CMAKE_INSTALL_PREFIX "${BUILD_BUNDLE_DIR}" CACHE PATH "..." FORCE)
 endif()
 
